@@ -1,0 +1,68 @@
+# Webman HQ
+
+Client portal for The Amazing Webman, built as a WordPress plugin.
+
+**Phase 1 (this version, 0.1.0):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
+
+Coming next: Payments (Stripe), Projects and Send content (Webflow), WhatsApp.
+
+---
+
+## Install on SiteGround (hq.theamazingwebman.com)
+
+Webman HQ runs on its own WordPress install, so the portal is the whole site and nothing on your main website can break it.
+
+1. **Create the subdomain.** SiteGround Site Tools → Domain → Subdomains → create `hq.theamazingwebman.com`.
+2. **Install WordPress on it.** Site Tools → WordPress → Install & Manage → choose the `hq` subdomain. Use a strong admin password.
+3. **Turn on HTTPS.** Site Tools → Security → SSL Manager → install a free Let's Encrypt certificate for the subdomain, then Security → HTTPS Enforce → on.
+4. **Hide it from Google.** In WordPress: Settings → Reading → tick *Discourage search engines from indexing this site*. (The portal also sends `noindex` on every page.)
+5. **Permalinks.** Settings → Permalinks → choose *Post name* → Save.
+6. **Install the plugin.** Download the repo as a zip (GitHub → Code → Download ZIP), then Plugins → Add New → Upload Plugin → choose the zip → Install → Activate.
+7. **Settings.** Webman HQ → Settings:
+   - *Emails come from (address)*: an address on your own domain, e.g. `hq@theamazingwebman.com` (create it in Site Tools → Email → Accounts). This keeps login emails out of spam.
+   - *Send new requests and replies to*: where you want to be notified.
+   - Press **Send test email** and check it arrives.
+8. **Add your first client.** Webman HQ → Clients → *Add a client*. Tick *Email them a login link now*.
+9. **Security for your admin login.** Install the *SiteGround Security* plugin and turn on two-factor authentication for admin users.
+
+Clients log in at `https://hq.theamazingwebman.com/login/`.
+
+### Email delivery
+
+Login links are emailed, so reliable email matters. SiteGround's own mail usually works when the From address is on your domain. If emails land in spam, add an SMTP plugin (e.g. WP Mail SMTP) using your SiteGround mailbox, and check SPF/DKIM are on in Site Tools → Email → Authentication.
+
+### Updating
+
+Download the new zip from GitHub, then Plugins → Add New → Upload Plugin → choose the zip → *Replace current with uploaded*. Your data is kept.
+
+---
+
+## How it works
+
+| Area | Details |
+| --- | --- |
+| Login | One-time link by email, valid 15 minutes (welcome links 7 days). Opening the link shows a **Log me in** button, so email scanners that open links can't use them up. Clients stay logged in for 30 days. Optional password, set in My account. |
+| Statuses | Received, Waiting on you, In progress, Ready to check, Done. Colour plus words. |
+| Quotes | Sending a quote sets *Waiting on you*; the client taps **Approve** and it moves to *In progress*. |
+| Sign-off | Set *Ready to check*; the client taps **Looks good** (Done) or replies, which moves it back to *In progress*. |
+| Files | Pictures, PDFs, Office files, text, CSV and zip; 10 MB each by default. Stored in `wp-content/uploads/webman-hq-private/` with web access blocked. Only the client who owns a file (or you) can open it. |
+| Emails | Clients can choose every update or only when something needs them. You're emailed about new requests (marked [URGENT] when urgent), replies, quote approvals and sign-offs. |
+| Private notes | Tick *Private note* when replying; clients never see these. |
+
+## Security notes
+
+- Client accounts use the `hq_client` role and are kept out of `/wp-admin`.
+- Every form has a WordPress nonce; every request, file and message is checked against the logged-in client's business.
+- Login links are stored hashed, single-use and rate-limited (5 per email and 20 per IP per hour). The password form only accepts client accounts and is rate-limited.
+- The login form behaves the same whether or not an email is registered.
+
+## Development
+
+Plain PHP 8 and WordPress 6.4+, no build step. Fonts (Inter, Space Grotesk, JetBrains Mono) are bundled under the SIL Open Font License, so nothing loads from Google.
+
+```
+webman-hq.php            Plugin bootstrap
+includes/                Settings, install, data, auth, files, emails, requests, portal routes, admin
+templates/               Portal pages and the email layout
+assets/                  Portal and admin CSS, small JS, fonts
+```

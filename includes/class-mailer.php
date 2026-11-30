@@ -1,0 +1,222 @@
+<?php
+/**
+ * Branded HTML emails: one short message and one button each.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class WHQ_Mailer {
+
+	/**
+	 * Send an email.
+	 *
+	 * @param string|string[] $to
+	 * @param string          $subject
+	 * @param string          $heading
+	 * @param string          $body_html Already escaped HTML paragraphs.
+	 * @param string          $button_text
+	 * @param string          $button_url
+	 */
+	public static function send( $to, $subject, $heading, $body_html, $button_text = '', $button_url = '' ) {
+		$s    = WHQ_Settings::all();
+		$html = self::render( $heading, $body_html, $button_text, $button_url );
+
+		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+		if ( $s['from_email'] && is_email( $s['from_email'] ) ) {
+			$headers[] = sprintf( 'From: %s <%s>', wp_specialchars_decode( $s['from_name'], ENT_QUOTES ), $s['from_email'] );
+		}
+		if ( $s['support_email'] && is_email( $s['support_email'] ) ) {
+			$headers[] = 'Reply-To: ' . $s['support_email'];
+		}
+		return wp_mail( $to, $subject, $html, $headers );
+	}
+
+	public static function render( $heading, $body_html, $button_text, $button_url ) {
+		ob_start();
+		$s = WHQ_Settings::all();
+		include WHQ_DIR . 'templates/email.php';
+		return ob_get_clean();
+	}
+
+	private static function p( $text ) {
+		return '<p style="margin:0 0 16px">' . esc_html( $text ) . '</p>';
+	}
+
+	private static function quote_block( $text ) {
+		return '<div style="margin:0 0 16px;padding:12px 16px;background:#F3F4F6;border-radius:8px;color:#374151">' . nl2br( esc_html( wp_trim_words( $text, 80 ) ) ) . '</div>';
+	}
+
+	private static function first_name( $user ) {
+		$name = $user->first_name ? $user->first_name : $user->display_name;
+		return $name ? $name : __( 'there', 'webman-hq' );
+	}
+
+	/** Emails of all contacts on a client, filtered by their preference. */
+	private static function client_recipients( $client_id, $action_needed ) {
+		$to = array();
+		foreach ( WHQ_DB::get_client_users( $client_id ) as $user ) {
+			$pref = get_user_meta( $user->ID, 'whq_email_pref', true );
+			if ( 'action' === $pref && ! $action_needed ) {
+				continue;
+			}
+			$to[] = $user->user_email;
+		}
+		return $to;
+	}
+
+	private static function request_url( $req ) {
+		return WHQ_Portal::url( 'requests/' . (int) $req->id );
+	}
+
+	/* ---------- Client emails ---------- */
+
+	public static function welcome( WP_User $user, $login_url ) {
+		$s = WHQ_Settings::all();
+		/* translators: %s portal name */
+		$subject = sprintf( __( 'Welcome to %s', 'webman-hq' ), $s['portal_name'] );
+		$body    = self::p( sprintf(
+			/* translators: 1: name, 2: portal name */
+			__( 'Hi %1$s, your %2$s account is ready.', 'webman-hq' ),
+			self::first_name( $user ),
+			$s['portal_name']
+		) );
+		$body .= self::p( __( 'It\'s where you can ask for work on your website, check progress and reply to us, all in one place.', 'webman-hq' ) );
+		$body .= self::p( __( 'Tap the button to log in. This link works once and lasts 7 days. After that, just enter your email on the login page and we\'ll send you a new link. No password needed.', 'webman-hq' ) );
+		return self::send( $user->user_email, $subject, $subject, $body, __( 'Log in', 'webman-hq' ), $login_url );
+	}
+
+	public static function login_link( WP_User $user, $url ) {
+		$s = WHQ_Settings::all();
+		/* translators: %s portal name */
+		$subject = sprintf( __( 'Your %s login link', 'webman-hq' ), $s['portal_name'] );
+		$body    = self::p( sprintf(
+			/* translators: %s name */
+			__( 'Hi %s, tap the button below to log in.', 'webman-hq' ),
+			self::first_name( $user )
+		) );
+		$body   .= self::p( __( 'The link works once and expires in 15 minutes. If you didn\'t ask for it, you can ignore this email.', 'webman-hq' ) );
+		return self::send( $user->user_email, $subject, __( 'Log in to your account', 'webman-hq' ), $body, __( 'Log me in', 'webman-hq' ), $url );
+	}
+
+	public static function request_received( $req, $user_id ) {
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			return;
+		}
+		$s     = WHQ_Settings::all();
+		$body  = self::p( sprintf(
+			/* translators: %s name */
+			__( 'Thanks %s, we\'ve got your request:', 'webman-hq' ),
+			self::first_name( $user )
+		) );
+		$body .= self::quote_block( $req->description );
+		/* translators: %s reply time, e.g. "1 working day" */
+		$body .= self::p( sprintf( __( 'We\'ll reply within %s.', 'webman-hq' ), $s['reply_time'] ) );
+		$to    = self::client_recipients( $req->client_id, true );
+		if ( ! in_array( $user->user_email, $to, true ) ) {
+			$to[] = $user->user_email;
+		}
+		self::send( $to, __( 'We\'ve got your request', 'webman-hq' ), __( 'We\'ve got your request', 'webman-hq' ), $body, __( 'View request', 'webman-hq' ), self::request_url( $req ) );
+	}
+
+	/** Reply and/or status change from us. */
+	public static function client_update( $req, $message, $new_status ) {
+		$action_needed = in_array( $new_status ? $new_status : $req->status, array( 'waiting', 'ready' ), true );
+		$to            = self::client_recipients( $req->client_id, $action_needed );
+		if ( ! $to ) {
+			return;
+		}
+		if ( 'ready' === $new_status ) {
+			$subject = __( 'Ready for you to check', 'webman-hq' );
+			/* translators: %s request title */
+			$body    = self::p( sprintf( __( 'We\'ve finished "%s". Please take a look and let us know if it\'s all good.', 'webman-hq' ), $req->title ) );
+			$button  = __( 'Take a look', 'webman-hq' );
+		} elseif ( 'done' === $new_status ) {
+			$subject = __( 'Request done', 'webman-hq' );
+			/* translators: %s request title */
+			$body    = self::p( sprintf( __( '"%s" is done and closed. Just reply if anything else is needed.', 'webman-hq' ), $req->title ) );
+			$button  = __( 'View request', 'webman-hq' );
+		} else {
+			$subject = __( 'Update on your request', 'webman-hq' );
+			/* translators: %s request title */
+			$body    = self::p( sprintf( __( 'There\'s an update on "%s".', 'webman-hq' ), $req->title ) );
+			if ( $new_status ) {
+				/* translators: %s status label */
+				$body .= self::p( sprintf( __( 'Status: %s', 'webman-hq' ), whq_status_label( $new_status ) ) );
+			}
+			$button = __( 'View update', 'webman-hq' );
+		}
+		if ( $message ) {
+			$body .= self::quote_block( $message );
+		}
+		self::send( $to, $subject, $subject, $body, $button, self::request_url( $req ) );
+	}
+
+	public static function client_quote( $req ) {
+		$to = self::client_recipients( $req->client_id, true );
+		if ( ! $to ) {
+			return;
+		}
+		/* translators: 1: request title, 2: amount */
+		$body = self::p( sprintf( __( 'Your quote for "%1$s" is %2$s.', 'webman-hq' ), $req->title, whq_money( $req->quote_amount ) ) );
+		if ( $req->quote_text ) {
+			$body .= self::quote_block( $req->quote_text );
+		}
+		$body .= self::p( __( 'Tap the button to approve it or ask a question.', 'webman-hq' ) );
+		self::send( $to, __( 'Your quote is ready', 'webman-hq' ), __( 'Your quote is ready', 'webman-hq' ), $body, __( 'Review quote', 'webman-hq' ), self::request_url( $req ) );
+	}
+
+	/* ---------- Emails to us ---------- */
+
+	private static function admin_to() {
+		$email = WHQ_Settings::get( 'notify_email' );
+		return is_email( $email ) ? $email : get_option( 'admin_email' );
+	}
+
+	private static function admin_url_for( $req ) {
+		return admin_url( 'admin.php?page=whq-inbox&id=' . (int) $req->id );
+	}
+
+	private static function client_name( $req ) {
+		$client = WHQ_DB::get_client( $req->client_id );
+		return $client ? $client->business_name : __( 'A client', 'webman-hq' );
+	}
+
+	public static function admin_new_request( $req ) {
+		$urg   = whq_urgencies();
+		$body  = self::p( sprintf(
+			/* translators: 1: client, 2: urgency */
+			__( '%1$s sent a new request (%2$s):', 'webman-hq' ),
+			self::client_name( $req ),
+			$urg[ $req->urgency ] ?? $req->urgency
+		) );
+		$body .= self::quote_block( $req->description );
+		$prefix = 'urgent' === $req->urgency ? '[URGENT] ' : '';
+		/* translators: 1: client, 2: title */
+		self::send( self::admin_to(), $prefix . sprintf( __( 'New request from %1$s: %2$s', 'webman-hq' ), self::client_name( $req ), $req->title ), __( 'New request', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+	}
+
+	public static function admin_client_reply( $req, $message ) {
+		/* translators: 1: client, 2: title */
+		$body = self::p( sprintf( __( '%1$s replied on "%2$s":', 'webman-hq' ), self::client_name( $req ), $req->title ) );
+		if ( $message ) {
+			$body .= self::quote_block( $message );
+		}
+		/* translators: %s client */
+		self::send( self::admin_to(), sprintf( __( 'Reply from %s', 'webman-hq' ), self::client_name( $req ) ), __( 'New reply', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+	}
+
+	public static function admin_quote_approved( $req ) {
+		/* translators: 1: client, 2: amount, 3: title */
+		$body = self::p( sprintf( __( '%1$s approved your %2$s quote for "%3$s". It\'s now In progress.', 'webman-hq' ), self::client_name( $req ), whq_money( $req->quote_amount ), $req->title ) );
+		/* translators: %s client */
+		self::send( self::admin_to(), sprintf( __( 'Quote approved by %s', 'webman-hq' ), self::client_name( $req ) ), __( 'Quote approved', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+	}
+
+	public static function admin_client_closed( $req ) {
+		/* translators: 1: client, 2: title */
+		$body = self::p( sprintf( __( '%1$s checked "%2$s" and marked it done.', 'webman-hq' ), self::client_name( $req ), $req->title ) );
+		/* translators: %s title */
+		self::send( self::admin_to(), sprintf( __( 'Signed off: %s', 'webman-hq' ), $req->title ), __( 'Request signed off', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+	}
+}

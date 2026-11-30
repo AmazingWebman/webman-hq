@@ -1,0 +1,221 @@
+<?php
+/**
+ * Request actions shared by the portal and the admin screens.
+ * Each action updates data, logs activity and sends the right emails.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class WHQ_Requests {
+
+	/**
+	 * Client creates a request.
+	 *
+	 * @return int|WP_Error Request ID.
+	 */
+	public static function client_create( $user_id, array $input ) {
+		$client_id = whq_user_client_id( $user_id );
+		if ( ! $client_id ) {
+			return new WP_Error( 'no_client', __( 'Your account is not linked to a client yet.', 'webman-hq' ) );
+		}
+		$description = trim( (string) ( $input['description'] ?? '' ) );
+		if ( '' === $description ) {
+			return new WP_Error( 'empty', __( 'Please tell us what you need.', 'webman-hq' ) );
+		}
+		$types     = whq_request_types();
+		$urgencies = whq_urgencies();
+		$type      = isset( $types[ $input['type'] ?? '' ] ) ? $input['type'] : 'other';
+		$urgency   = isset( $urgencies[ $input['urgency'] ?? '' ] ) ? $input['urgency'] : 'no_rush';
+
+		// Only allow a site that belongs to this client.
+		$site_id = 0;
+		$sites   = WHQ_DB::get_sites( $client_id );
+		foreach ( $sites as $site ) {
+			if ( (int) $site->id === (int) ( $input['site_id'] ?? 0 ) ) {
+				$site_id = (int) $site->id;
+			}
+		}
+		if ( ! $site_id && 1 === count( $sites ) ) {
+			$site_id = (int) $sites[0]->id;
+		}
+
+		$id = WHQ_DB::insert_request( array(
+			'client_id'   => $client_id,
+			'site_id'     => $site_id,
+			'user_id'     => $user_id,
+			'title'       => whq_title_from_text( $description ),
+			'type'        => $type,
+			'description' => $description,
+			'urgency'     => $urgency,
+			'source'      => 'portal',
+			'last_actor'  => 'client',
+		) );
+		if ( ! $id ) {
+			return new WP_Error( 'db', __( 'Something went wrong saving your request. Please try again.', 'webman-hq' ) );
+		}
+
+		$files = WHQ_Files::handle_uploads( 'whq_files', $client_id, $id );
+		$req   = WHQ_DB::get_request( $id );
+		/* translators: %s request title */
+		WHQ_DB::log( $client_id, $id, 'created', sprintf( __( 'You asked for: %s', 'webman-hq' ), $req->title ) );
+		WHQ_Mailer::request_received( $req, $user_id );
+		WHQ_Mailer::admin_new_request( $req );
+
+		return array( 'id' => $id, 'file_errors' => $files['errors'] );
+	}
+
+	/** Client adds a message to their request. */
+	public static function client_reply( $req, $user_id, $body ) {
+		$body = trim( (string) $body );
+		$has_files = ! empty( $_FILES['whq_files']['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by caller.
+		if ( '' === $body && ! $has_files ) {
+			return new WP_Error( 'empty', __( 'Please write a message or add a file.', 'webman-hq' ) );
+		}
+		$msg_id = WHQ_DB::add_message( $req->id, $user_id, 'client', $body );
+		$files  = WHQ_Files::handle_uploads( 'whq_files', $req->client_id, $req->id, $msg_id );
+
+		$fields = array( 'last_actor' => 'client' );
+		// A client reply on a finished or "waiting on you" request puts it back with us.
+		if ( in_array( $req->status, array( 'waiting', 'ready', 'done' ), true ) && 'pending' !== $req->quote_status ) {
+			$fields['status']    = 'in_progress';
+			$fields['closed_at'] = null;
+		}
+		WHQ_DB::update_request( $req->id, $fields );
+		/* translators: %s request title */
+		WHQ_DB::log( $req->client_id, $req->id, 'client_reply', sprintf( __( 'You replied on: %s', 'webman-hq' ), $req->title ) );
+		WHQ_Mailer::admin_client_reply( WHQ_DB::get_request( $req->id ), $body );
+		return array( 'file_errors' => $files['errors'] );
+	}
+
+	/** Client approves a quote. */
+	public static function client_approve_quote( $req, $user_id ) {
+		if ( 'pending' !== $req->quote_status ) {
+			return new WP_Error( 'no_quote', __( 'There is no quote waiting for approval.', 'webman-hq' ) );
+		}
+		WHQ_DB::update_request( $req->id, array(
+			'quote_status' => 'approved',
+			'status'       => 'in_progress',
+			'last_actor'   => 'client',
+		) );
+		/* translators: %s amount */
+		WHQ_DB::add_message( $req->id, $user_id, 'system', sprintf( __( 'Quote of %s approved.', 'webman-hq' ), whq_money( $req->quote_amount ) ) );
+		/* translators: 1: amount, 2: request title */
+		WHQ_DB::log( $req->client_id, $req->id, 'quote_approved', sprintf( __( 'You approved the %1$s quote for: %2$s', 'webman-hq' ), whq_money( $req->quote_amount ), $req->title ) );
+		WHQ_Mailer::admin_quote_approved( WHQ_DB::get_request( $req->id ) );
+		return true;
+	}
+
+	/** Client confirms finished work ("Looks good"). */
+	public static function client_close( $req, $user_id ) {
+		if ( 'ready' !== $req->status ) {
+			return new WP_Error( 'not_ready', __( 'This request is not ready to check yet.', 'webman-hq' ) );
+		}
+		WHQ_DB::update_request( $req->id, array(
+			'status'     => 'done',
+			'closed_at'  => WHQ_DB::now(),
+			'last_actor' => 'client',
+		) );
+		WHQ_DB::add_message( $req->id, $user_id, 'system', __( 'Marked as done.', 'webman-hq' ) );
+		/* translators: %s request title */
+		WHQ_DB::log( $req->client_id, $req->id, 'closed', sprintf( __( 'Done: %s', 'webman-hq' ), $req->title ) );
+		WHQ_Mailer::admin_client_closed( WHQ_DB::get_request( $req->id ) );
+		return true;
+	}
+
+	/**
+	 * Admin replies and/or changes status.
+	 *
+	 * @param string $new_status '' to keep the current status.
+	 */
+	public static function admin_reply( $req, $user_id, $body, $internal, $new_status ) {
+		$body     = trim( (string) $body );
+		$statuses = whq_statuses();
+		$changed  = $new_status && isset( $statuses[ $new_status ] ) && $new_status !== $req->status;
+		$has_files = ! empty( $_FILES['whq_files']['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by caller.
+
+		$msg_id = 0;
+		$errors = array();
+		if ( '' !== $body || $has_files ) {
+			$msg_id = WHQ_DB::add_message( $req->id, $user_id, 'admin', $body, $internal );
+			$files  = WHQ_Files::handle_uploads( 'whq_files', $req->client_id, $req->id, $msg_id, $internal );
+			$errors = $files['errors'];
+		}
+
+		$fields = array();
+		if ( $msg_id && ! $internal ) {
+			$fields['last_actor'] = 'admin';
+		}
+		if ( $changed ) {
+			$fields['status']    = $new_status;
+			$fields['closed_at'] = 'done' === $new_status ? WHQ_DB::now() : null;
+			$fields['last_actor'] = 'admin';
+		}
+		if ( $fields ) {
+			WHQ_DB::update_request( $req->id, $fields );
+		}
+
+		$fresh = WHQ_DB::get_request( $req->id );
+		if ( $changed ) {
+			/* translators: 1: request title, 2: status */
+			WHQ_DB::log( $req->client_id, $req->id, 'status', sprintf( __( '%1$s is now: %2$s', 'webman-hq' ), $req->title, whq_status_label( $new_status ) ) );
+		} elseif ( $msg_id && ! $internal ) {
+			/* translators: %s request title */
+			WHQ_DB::log( $req->client_id, $req->id, 'admin_reply', sprintf( __( 'New reply on: %s', 'webman-hq' ), $req->title ) );
+		}
+
+		if ( ( $msg_id && ! $internal ) || $changed ) {
+			WHQ_Mailer::client_update( $fresh, $internal ? '' : $body, $changed ? $new_status : '' );
+		}
+		return array( 'file_errors' => $errors );
+	}
+
+	/** Admin sends a quote. */
+	public static function admin_send_quote( $req, $user_id, $amount, $text ) {
+		$amount = round( (float) $amount, 2 );
+		if ( $amount <= 0 ) {
+			return new WP_Error( 'amount', __( 'Enter a quote amount above zero.', 'webman-hq' ) );
+		}
+		WHQ_DB::update_request( $req->id, array(
+			'quote_amount' => $amount,
+			'quote_text'   => sanitize_textarea_field( $text ),
+			'quote_status' => 'pending',
+			'status'       => 'waiting',
+			'last_actor'   => 'admin',
+		) );
+		/* translators: %s amount */
+		WHQ_DB::add_message( $req->id, $user_id, 'system', sprintf( __( 'Quote sent: %s', 'webman-hq' ), whq_money( $amount ) ) );
+		/* translators: 1: amount, 2: request title */
+		WHQ_DB::log( $req->client_id, $req->id, 'quote', sprintf( __( 'Quote ready (%1$s): %2$s', 'webman-hq' ), whq_money( $amount ), $req->title ) );
+		WHQ_Mailer::client_quote( WHQ_DB::get_request( $req->id ) );
+		return true;
+	}
+
+	/** Admin creates a request on a client's behalf (e.g. from a phone call). */
+	public static function admin_create( $client_id, $site_id, $title, $description, $urgency ) {
+		$id = WHQ_DB::insert_request( array(
+			'client_id'   => $client_id,
+			'site_id'     => $site_id,
+			'user_id'     => get_current_user_id(),
+			'title'       => $title ? $title : whq_title_from_text( $description ),
+			'type'        => 'other',
+			'description' => $description,
+			'urgency'     => $urgency,
+			'source'      => 'admin',
+			'last_actor'  => 'admin',
+		) );
+		if ( $id ) {
+			$req = WHQ_DB::get_request( $id );
+			/* translators: %s request title */
+			WHQ_DB::log( $client_id, $id, 'created', sprintf( __( 'New request added: %s', 'webman-hq' ), $req->title ) );
+		}
+		return $id;
+	}
+
+	/** Requests that need the client to act. */
+	public static function needs_attention( $client_id ) {
+		return WHQ_DB::get_requests( array(
+			'client_id' => $client_id,
+			'statuses'  => array( 'waiting', 'ready' ),
+		) );
+	}
+}
