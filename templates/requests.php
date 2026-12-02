@@ -13,7 +13,7 @@ $whq_base = WHQ_Portal::url( 'requests' );
 <div class="whq-page whq-stack">
 	<div class="whq-pagehead whq-pagehead--split">
 		<h1><?php esc_html_e( 'Requests', 'webman-hq' ); ?></h1>
-		<a class="whq-btn whq-btn--primary whq-btn--pill" href="<?php echo esc_url( WHQ_Portal::url( 'ask' ) ); ?>">
+		<a class="whq-btn whq-btn--primary whq-btn--pill whq-mobile-only" href="<?php echo esc_url( WHQ_Portal::url( 'ask' ) ); ?>">
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 			<?php esc_html_e( 'Ask', 'webman-hq' ); ?>
 		</a>
@@ -31,9 +31,17 @@ $whq_base = WHQ_Portal::url( 'requests' );
 	</nav>
 
 	<?php if ( $list ) : ?>
-		<?php foreach ( $list as $req ) : ?>
-			<?php include WHQ_DIR . 'templates/partials/request-card.php'; ?>
-		<?php endforeach; ?>
+		<div class="whq-reqlist">
+			<div class="whq-reqlist__head" aria-hidden="true">
+				<span><?php esc_html_e( 'Request', 'webman-hq' ); ?></span>
+				<span><?php esc_html_e( 'Website', 'webman-hq' ); ?></span>
+				<span><?php esc_html_e( 'Status', 'webman-hq' ); ?></span>
+				<span><?php esc_html_e( 'Updated', 'webman-hq' ); ?></span>
+			</div>
+			<?php foreach ( $list as $req ) : ?>
+				<?php include WHQ_DIR . 'templates/partials/request-card.php'; ?>
+			<?php endforeach; ?>
+		</div>
 	<?php else : ?>
 		<div class="whq-empty">
 			<p><?php echo 'done' === $view ? esc_html__( 'Nothing finished yet.', 'webman-hq' ) : esc_html__( 'No open requests. Need something done?', 'webman-hq' ); ?></p>

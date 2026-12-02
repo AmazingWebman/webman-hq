@@ -28,11 +28,13 @@ $whq_name = $whq_user->first_name ? $whq_user->first_name : $whq_user->display_n
 		<?php endif; ?>
 	</div>
 
-	<a class="whq-btn whq-btn--primary whq-btn--lg" href="<?php echo esc_url( WHQ_Portal::url( 'ask' ) ); ?>">
+	<a class="whq-btn whq-btn--primary whq-btn--lg whq-mobile-only" href="<?php echo esc_url( WHQ_Portal::url( 'ask' ) ); ?>">
 		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 		<?php esc_html_e( 'Ask for something', 'webman-hq' ); ?>
 	</a>
 
+	<div class="whq-cols">
+	<div class="whq-cols__main whq-stack-lg">
 	<?php if ( $attention ) : ?>
 		<section class="whq-attention" aria-labelledby="whq-att">
 			<h2 id="whq-att"><?php
@@ -86,6 +88,8 @@ $whq_name = $whq_user->first_name ? $whq_user->first_name : $whq_user->display_n
 		<?php endif; ?>
 	</section>
 
+	</div>
+	<div class="whq-cols__side whq-stack-lg">
 	<?php if ( $activity ) : ?>
 		<section class="whq-stack" aria-labelledby="whq-recent">
 			<h2 id="whq-recent" class="whq-h2"><?php esc_html_e( 'Recent updates', 'webman-hq' ); ?></h2>
@@ -103,4 +107,19 @@ $whq_name = $whq_user->first_name ? $whq_user->first_name : $whq_user->display_n
 			</ul>
 		</section>
 	<?php endif; ?>
+
+		<?php if ( $sites ) : ?>
+			<section class="whq-card whq-stack-sm whq-desktop-only" aria-labelledby="whq-sites">
+				<h2 id="whq-sites" class="whq-h2"><?php echo esc_html( _n( 'Your website', 'Your websites', count( $sites ), 'webman-hq' ) ); ?></h2>
+				<?php foreach ( $sites as $site ) : ?>
+					<a href="<?php echo esc_url( $site->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( WHQ_DB::site_label( $site ) ); ?></a>
+				<?php endforeach; ?>
+				<p class="whq-hint"><?php
+					/* translators: %s reply time */
+					printf( esc_html__( 'We reply within %s.', 'webman-hq' ), esc_html( $settings['reply_time'] ) );
+				?></p>
+			</section>
+		<?php endif; ?>
+	</div>
+	</div>
 </div>

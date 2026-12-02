@@ -87,11 +87,17 @@ class WHQ_DB {
 
 	public static function get_site( $id ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'sites' ) . ' WHERE id = %d', $id ) );
+		static $cache = array();
+		$id = (int) $id;
+		if ( ! array_key_exists( $id, $cache ) ) {
+			$cache[ $id ] = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'sites' ) . ' WHERE id = %d', $id ) );
+		}
+		return $cache[ $id ];
 	}
 
 	public static function delete_site( $id ) {
 		global $wpdb;
+		// Note: get_site() caches per request; deletes redirect straight away, so no stale reads.
 		$wpdb->delete( self::table( 'sites' ), array( 'id' => (int) $id ) );
 	}
 

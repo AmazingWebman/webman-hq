@@ -23,10 +23,13 @@ if ( 'whatsapp' === $req->source ) {
 	$whq_meta .= ' ' . __( 'via WhatsApp', 'webman-hq' );
 }
 ?>
+<?php $whq_site = $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null; ?>
 <a class="whq-card whq-card--link whq-reqcard" href="<?php echo esc_url( WHQ_Portal::url( 'requests/' . $req->id ) ); ?>">
-	<span class="whq-reqcard__top">
+	<span class="whq-reqcard__main">
 		<span class="whq-reqcard__title"><?php echo esc_html( $req->title ); ?></span>
-		<?php echo whq_status_badge( $req->status ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+		<span class="whq-meta"><?php echo esc_html( $whq_meta ); ?></span>
 	</span>
-	<span class="whq-meta"><?php echo esc_html( $whq_meta ); ?></span>
+	<span class="whq-reqcard__site"><?php echo esc_html( WHQ_DB::site_label( $whq_site ) ); ?></span>
+	<span class="whq-reqcard__status"><?php echo whq_status_badge( $req->status ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>
+	<span class="whq-reqcard__when"><?php echo esc_html( whq_when( $req->updated_at ) ); ?></span>
 </a>

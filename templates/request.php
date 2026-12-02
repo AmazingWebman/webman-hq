@@ -43,6 +43,8 @@ $whq_files_html = function ( $list ) {
 		</div>
 	</div>
 
+	<div class="whq-reqgrid">
+	<div class="whq-reqgrid__side whq-stack">
 	<?php if ( 'pending' === $req->quote_status ) : ?>
 		<section class="whq-card whq-card--strong whq-stack" aria-labelledby="whq-quote">
 			<div class="whq-row whq-row--between">
@@ -77,15 +79,28 @@ $whq_files_html = function ( $list ) {
 		</section>
 	<?php endif; ?>
 
+	<section class="whq-card whq-desktop-only" aria-labelledby="whq-details">
+		<h2 id="whq-details" class="whq-h2"><?php esc_html_e( 'Details', 'webman-hq' ); ?></h2>
+		<dl class="whq-dl">
+			<?php if ( $site ) : ?>
+				<dt><?php esc_html_e( 'Website', 'webman-hq' ); ?></dt><dd><?php echo esc_html( WHQ_DB::site_label( $site ) ); ?></dd>
+			<?php endif; ?>
+			<dt><?php esc_html_e( 'Type', 'webman-hq' ); ?></dt><dd><?php echo esc_html( whq_request_types()[ $req->type ] ?? __( 'Something else', 'webman-hq' ) ); ?></dd>
+			<dt><?php esc_html_e( 'How soon', 'webman-hq' ); ?></dt><dd><?php echo esc_html( whq_urgencies()[ $req->urgency ] ?? '' ); ?></dd>
+			<dt><?php esc_html_e( 'Sent', 'webman-hq' ); ?></dt><dd><?php echo esc_html( wp_date( 'j M, H:i', strtotime( $req->created_at . ' UTC' ) ) ); ?></dd>
+		</dl>
+	</section>
+	</div>
+	<div class="whq-reqgrid__main whq-stack">
 	<ol class="whq-thread" aria-label="<?php esc_attr_e( 'Messages', 'webman-hq' ); ?>">
-		<li class="whq-msg whq-msg--mine">
+		<li class="whq-msg <?php echo 'admin' === $req->source ? 'whq-msg--theirs' : 'whq-msg--mine'; ?>">
 			<div class="whq-bubble">
 				<?php echo whq_format_text( $req->description ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<?php $whq_files_html( $files[0] ?? array() ); ?>
 			</div>
 			<span class="whq-meta"><?php
 				$whq_author = get_userdata( $req->user_id );
-				echo esc_html( ( (int) $req->user_id === $whq_me ? __( 'You', 'webman-hq' ) : ( $whq_author ? $whq_author->display_name : $whq_us_name ) ) . ' · ' . whq_when( $req->created_at ) );
+				echo esc_html( ( 'admin' === $req->source ? $whq_us_name : ( (int) $req->user_id === $whq_me ? __( 'You', 'webman-hq' ) : ( $whq_author ? $whq_author->display_name : $whq_us_name ) ) ) . ' · ' . whq_when( $req->created_at ) );
 			?></span>
 		</li>
 		<?php foreach ( $messages as $msg ) : ?>
@@ -128,4 +143,6 @@ $whq_files_html = function ( $list ) {
 			<button class="whq-btn whq-btn--primary whq-btn--sm" type="submit"><?php esc_html_e( 'Send', 'webman-hq' ); ?></button>
 		</div>
 	</form>
+	</div>
+	</div>
 </div>
