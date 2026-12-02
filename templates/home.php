@@ -10,7 +10,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 $whq_user = wp_get_current_user();
-$whq_name = $whq_user->first_name ? $whq_user->first_name : $whq_user->display_name;
+$whq_name  = $whq_user->first_name ? $whq_user->first_name : $whq_user->display_name;
+$whq_multi = count( $sites ) > 1;
 ?>
 <div class="whq-page whq-stack-lg">
 	<div class="whq-greeting">
@@ -111,9 +112,16 @@ $whq_name = $whq_user->first_name ? $whq_user->first_name : $whq_user->display_n
 		<?php if ( $sites ) : ?>
 			<section class="whq-card whq-stack-sm whq-desktop-only" aria-labelledby="whq-sites">
 				<h2 id="whq-sites" class="whq-h2"><?php echo esc_html( _n( 'Your website', 'Your websites', count( $sites ), 'webman-hq' ) ); ?></h2>
+				<ul class="whq-sitelinks">
 				<?php foreach ( $sites as $site ) : ?>
-					<a href="<?php echo esc_url( $site->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( WHQ_DB::site_label( $site ) ); ?></a>
+					<li>
+						<a href="<?php echo esc_url( $site->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( WHQ_DB::site_label( $site ) ); ?></a>
+						<?php if ( $whq_multi ) : ?>
+							<a class="whq-meta" href="<?php echo esc_url( add_query_arg( 'site', (int) $site->id, WHQ_Portal::url( 'requests' ) ) ); ?>"><?php esc_html_e( 'Requests', 'webman-hq' ); ?></a>
+						<?php endif; ?>
+					</li>
 				<?php endforeach; ?>
+				</ul>
 				<p class="whq-hint"><?php
 					/* translators: %s reply time */
 					printf( esc_html__( 'We reply within %s.', 'webman-hq' ), esc_html( $settings['reply_time'] ) );

@@ -6,9 +6,15 @@
  * @var array  $open
  * @var array  $done
  * @var array  $list
+ * @var array  $sites
+ * @var int    $site_id
  */
 defined( 'ABSPATH' ) || exit;
-$whq_base = WHQ_Portal::url( 'requests' );
+$whq_base  = WHQ_Portal::url( 'requests' );
+$whq_multi = count( $sites ) > 1;
+if ( $site_id ) {
+	$whq_base = add_query_arg( 'site', $site_id, $whq_base );
+}
 ?>
 <div class="whq-page whq-stack">
 	<div class="whq-pagehead whq-pagehead--split">
@@ -29,6 +35,20 @@ $whq_base = WHQ_Portal::url( 'requests' );
 			printf( esc_html__( 'Done (%d)', 'webman-hq' ), count( $done ) );
 		?></a>
 	</nav>
+
+	<?php if ( $whq_multi ) : ?>
+		<form class="whq-sitefilter" method="get" action="<?php echo esc_url( WHQ_Portal::url( 'requests' ) ); ?>">
+			<label class="whq-label" for="whq-site-filter"><?php esc_html_e( 'Website', 'webman-hq' ); ?></label>
+			<?php if ( 'done' === $view ) : ?><input type="hidden" name="view" value="done"><?php endif; ?>
+			<select class="whq-input" id="whq-site-filter" name="site" data-whq-autosubmit>
+				<option value="0"><?php esc_html_e( 'All websites', 'webman-hq' ); ?></option>
+				<?php foreach ( $sites as $site ) : ?>
+					<option value="<?php echo (int) $site->id; ?>" <?php selected( $site_id, (int) $site->id ); ?>><?php echo esc_html( WHQ_DB::site_label( $site ) ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<noscript><button class="whq-btn whq-btn--outline whq-btn--sm" type="submit"><?php esc_html_e( 'Show', 'webman-hq' ); ?></button></noscript>
+		</form>
+	<?php endif; ?>
 
 	<?php if ( $list ) : ?>
 		<div class="whq-reqlist">

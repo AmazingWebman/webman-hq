@@ -23,11 +23,14 @@ if ( 'whatsapp' === $req->source ) {
 	$whq_meta .= ' ' . __( 'via WhatsApp', 'webman-hq' );
 }
 ?>
-<?php $whq_site = $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null; ?>
+<?php
+$whq_site = $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null;
+$whq_site_prefix = ( $whq_site && ! empty( $whq_multi ) ) ? WHQ_DB::site_label( $whq_site ) . ' · ' : '';
+?>
 <a class="whq-card whq-card--link whq-reqcard" href="<?php echo esc_url( WHQ_Portal::url( 'requests/' . $req->id ) ); ?>">
 	<span class="whq-reqcard__main">
 		<span class="whq-reqcard__title"><?php echo esc_html( $req->title ); ?></span>
-		<span class="whq-meta"><?php echo esc_html( $whq_meta ); ?></span>
+		<span class="whq-meta whq-reqcard__meta"><?php if ( $whq_site_prefix ) : ?><span class="whq-reqcard__siteprefix"><?php echo esc_html( $whq_site_prefix ); ?></span><?php endif; ?><?php echo esc_html( $whq_meta ); ?></span>
 	</span>
 	<span class="whq-reqcard__site"><?php echo esc_html( WHQ_DB::site_label( $whq_site ) ); ?></span>
 	<span class="whq-reqcard__status"><?php echo whq_status_badge( $req->status ); // phpcs:ignore WordPress.Security.EscapeOutput ?></span>

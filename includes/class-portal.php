@@ -284,7 +284,7 @@ class WHQ_Portal {
 			'title'  => __( 'Ask for something', 'webman-hq' ),
 			'nav'    => 'requests',
 			'sites'  => WHQ_DB::get_sites( $client_id ),
-			'old'    => array( 'type' => 'change', 'urgency' => 'no_rush', 'description' => '', 'site_id' => 0 ),
+			'old'    => array( 'type' => 'change', 'urgency' => 'no_rush', 'description' => '', 'site_id' => isset( $_GET['site'] ) ? absint( $_GET['site'] ) : 0 ), // phpcs:ignore WordPress.Security.NonceVerification
 			'error'  => '',
 		);
 
@@ -316,15 +316,23 @@ class WHQ_Portal {
 	private static function page_requests() {
 		$client_id = whq_user_client_id();
 		$view      = isset( $_GET['view'] ) && 'done' === $_GET['view'] ? 'done' : 'open'; // phpcs:ignore WordPress.Security.NonceVerification
-		$open      = WHQ_DB::get_requests( array( 'client_id' => $client_id, 'statuses' => whq_open_statuses() ) );
-		$done      = WHQ_DB::get_requests( array( 'client_id' => $client_id, 'statuses' => array( 'done' ) ) );
+		$sites     = WHQ_DB::get_sites( $client_id );
+		$site_id   = isset( $_GET['site'] ) ? absint( $_GET['site'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( $site_id && ! in_array( $site_id, array_map( 'intval', wp_list_pluck( $sites, 'id' ) ), true ) ) {
+			$site_id = 0; // Not one of this client's websites.
+		}
+		$base = array( 'client_id' => $client_id, 'site_id' => $site_id );
+		$open = WHQ_DB::get_requests( $base + array( 'statuses' => whq_open_statuses() ) );
+		$done = WHQ_DB::get_requests( $base + array( 'statuses' => array( 'done' ) ) );
 		self::render( 'requests', array(
-			'title' => __( 'Requests', 'webman-hq' ),
-			'nav'   => 'requests',
-			'view'  => $view,
-			'open'  => $open,
-			'done'  => $done,
-			'list'  => 'done' === $view ? $done : $open,
+			'title'   => __( 'Requests', 'webman-hq' ),
+			'nav'     => 'requests',
+			'view'    => $view,
+			'open'    => $open,
+			'done'    => $done,
+			'list'    => 'done' === $view ? $done : $open,
+			'sites'   => $sites,
+			'site_id' => $site_id,
 		) );
 	}
 

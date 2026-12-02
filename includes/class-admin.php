@@ -144,13 +144,14 @@ class WHQ_Admin {
 				<thead><tr>
 					<th><?php esc_html_e( 'Request', 'webman-hq' ); ?></th>
 					<th><?php esc_html_e( 'Client', 'webman-hq' ); ?></th>
+					<th><?php esc_html_e( 'Website', 'webman-hq' ); ?></th>
 					<th><?php esc_html_e( 'Status', 'webman-hq' ); ?></th>
 					<th><?php esc_html_e( 'How soon', 'webman-hq' ); ?></th>
 					<th><?php esc_html_e( 'Last update', 'webman-hq' ); ?></th>
 				</tr></thead>
 				<tbody>
 				<?php if ( ! $rows ) : ?>
-					<tr><td colspan="5"><?php esc_html_e( 'Nothing here. Nice.', 'webman-hq' ); ?></td></tr>
+					<tr><td colspan="6"><?php esc_html_e( 'Nothing here. Nice.', 'webman-hq' ); ?></td></tr>
 				<?php endif; ?>
 				<?php foreach ( $rows as $r ) : ?>
 					<tr>
@@ -161,6 +162,7 @@ class WHQ_Admin {
 							<?php endif; ?>
 						</td>
 						<td><a href="<?php echo esc_url( self::clients_url( array( 'id' => $r->client_id ) ) ); ?>"><?php echo esc_html( self::client_name( $r->client_id ) ); ?></a></td>
+						<td><?php echo esc_html( $r->site_id ? WHQ_DB::site_label( WHQ_DB::get_site( $r->site_id ) ) : '—' ); ?></td>
 						<td><?php echo whq_status_badge( $r->status ); // phpcs:ignore WordPress.Security.EscapeOutput ?></td>
 						<td class="<?php echo 'urgent' === $r->urgency ? 'whq-urgent' : ''; ?>"><?php echo esc_html( 'urgent' === $r->urgency ? __( 'Urgent', 'webman-hq' ) : ( $urg[ $r->urgency ] ?? '' ) ); ?></td>
 						<td><?php echo esc_html( whq_when( $r->updated_at ) ); ?></td>
@@ -330,6 +332,21 @@ class WHQ_Admin {
 									<option value="<?php echo (int) $c->id; ?>" <?php selected( $pre, (int) $c->id ); ?>><?php echo esc_html( $c->business_name ); ?></option>
 								<?php endforeach; ?>
 							</select></td></tr>
+						<tr><th><label for="whq-s"><?php esc_html_e( 'Website', 'webman-hq' ); ?></label></th><td>
+							<select id="whq-s" name="site_id">
+								<option value="0"><?php esc_html_e( '(not for a specific website)', 'webman-hq' ); ?></option>
+								<?php foreach ( $clients as $c ) : ?>
+									<?php $c_sites = WHQ_DB::get_sites( $c->id ); ?>
+									<?php if ( $c_sites ) : ?>
+										<optgroup label="<?php echo esc_attr( $c->business_name ); ?>">
+											<?php foreach ( $c_sites as $s ) : ?>
+												<option value="<?php echo (int) $s->id; ?>"><?php echo esc_html( WHQ_DB::site_label( $s ) ); ?></option>
+											<?php endforeach; ?>
+										</optgroup>
+									<?php endif; ?>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Pick one of the chosen client\'s websites. If the client has only one, it\'s used automatically.', 'webman-hq' ); ?></p></td></tr>
 						<tr><th><label for="whq-t"><?php esc_html_e( 'Title', 'webman-hq' ); ?></label></th><td><input id="whq-t" name="title" class="regular-text" required></td></tr>
 						<tr><th><label for="whq-d"><?php esc_html_e( 'Details', 'webman-hq' ); ?></label></th><td><textarea id="whq-d" name="description" rows="6" class="large-text" required></textarea></td></tr>
 						<tr><th><label for="whq-u"><?php esc_html_e( 'How soon', 'webman-hq' ); ?></label></th><td>
@@ -622,9 +639,13 @@ class WHQ_Admin {
 		$sites   = WHQ_DB::get_sites( $client_id );
 		$urg     = sanitize_key( self::p( 'urgency' ) );
 		$urg     = array_key_exists( $urg, whq_urgencies() ) ? $urg : 'no_rush';
+		$site_id = absint( self::p( 'site_id' ) );
+		if ( ! in_array( $site_id, array_map( 'intval', wp_list_pluck( $sites, 'id' ) ), true ) ) {
+			$site_id = 1 === count( $sites ) ? (int) $sites[0]->id : 0; // Picked site belongs to another client, or none picked.
+		}
 		$id      = WHQ_Requests::admin_create(
 			$client_id,
-			1 === count( $sites ) ? (int) $sites[0]->id : 0,
+			$site_id,
 			sanitize_text_field( self::p( 'title' ) ),
 			sanitize_textarea_field( self::p( 'description' ) ),
 			$urg

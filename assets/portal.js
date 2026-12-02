@@ -21,6 +21,13 @@
 		} );
 	} );
 
+	// Website filter: apply as soon as a website is picked.
+	document.querySelectorAll( 'select[data-whq-autosubmit]' ).forEach( function ( select ) {
+		select.addEventListener( 'change', function () {
+			select.form.submit();
+		} );
+	} );
+
 	// Prevent double submits.
 	document.querySelectorAll( 'form[data-whq-once]' ).forEach( function ( form ) {
 		form.addEventListener( 'submit', function () {

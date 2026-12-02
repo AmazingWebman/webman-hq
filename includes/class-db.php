@@ -163,6 +163,10 @@ class WHQ_DB {
 			$where[] = 'status IN (' . implode( ',', array_fill( 0, count( $args['statuses'] ), '%s' ) ) . ')';
 			$params  = array_merge( $params, array_values( $args['statuses'] ) );
 		}
+		if ( ! empty( $args['site_id'] ) ) {
+			$where[]  = 'site_id = %d';
+			$params[] = (int) $args['site_id'];
+		}
 		if ( ! empty( $args['last_actor'] ) ) {
 			$where[]  = 'last_actor = %s';
 			$params[] = $args['last_actor'];

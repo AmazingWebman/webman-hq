@@ -212,6 +212,11 @@ textarea.whq-input { resize: vertical; }
 .whq-dl dt { color: var(--whq-muted); }
 .whq-dl dd { margin: 0; }
 
+/* Website filter and links (clients with several websites). */
+.whq-sitefilter { display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+.whq-sitelinks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.whq-sitelinks li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+
 /* ---------- Desktop and laptop: black sidebar, wider content ---------- */
 @media (min-width: 1000px) {
 	body.whq--app { background: var(--whq-bg); }
@@ -257,6 +262,9 @@ textarea.whq-input { resize: vertical; }
 	.whq-reqlist .whq-reqcard { border: 0; border-top: 1px solid #F3F4F6; border-radius: 0; }
 	.whq-reqlist .whq-reqcard:hover { background: #F9FAFB; }
 	.whq-reqlist .whq-reqcard__site, .whq-reqlist .whq-reqcard__when { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.whq-reqlist .whq-reqcard__siteprefix { display: none; }
+	.whq-sitefilter { flex-direction: row; align-items: center; gap: 12px; }
+	.whq-sitefilter .whq-input { width: auto; min-width: 240px; }
 
 	/* One request: conversation left, quote/sign-off and details right. */
 	.whq-reqgrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 28px; align-items: start; }
