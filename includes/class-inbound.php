@@ -102,7 +102,7 @@ class WHQ_Inbound {
 	}
 
 	/** Extra headers and subject for an outgoing email about a request. */
-	public static function decorate( &$subject, array &$headers, $req = null ) {
+	public static function decorate( &$subject, array &$headers, $req = null, $audience = 'client' ) {
 		if ( ! self::enabled() ) {
 			return false;
 		}
@@ -111,13 +111,41 @@ class WHQ_Inbound {
 		} ) );
 		$headers[] = 'Reply-To: ' . self::address();
 		if ( $req ) {
+			// Emails to you carry a secret per-request code in their (hidden) thread
+			// headers. A reply that has it can only have come from your own inbox, so
+			// it's safe to send on to the client. Clients' emails never contain it.
+			$key       = 'admin' === $audience ? '-a' . self::admin_token( $req->id ) : '';
 			$subject  .= ' [HQ-' . (int) $req->id . ']';
-			$thread    = '<whq-thread-' . (int) $req->id . '@' . self::domain() . '>';
+			$thread    = '<whq-thread-' . (int) $req->id . $key . '@' . self::domain() . '>';
 			$headers[] = 'References: ' . $thread;
 			$headers[] = 'In-Reply-To: ' . $thread;
-			self::$next_message_id = '<whq-' . (int) $req->id . '-' . wp_generate_password( 12, false ) . '@' . self::domain() . '>';
+			self::$next_message_id = '<whq-' . (int) $req->id . $key . '-' . wp_generate_password( 12, false ) . '@' . self::domain() . '>';
 		}
 		return true;
+	}
+
+	public static function admin_token( $request_id ) {
+		return substr( hash_hmac( 'sha256', 'admin-reply|' . (int) $request_id, wp_salt( 'auth' ) ), 0, 16 );
+	}
+
+	/** Did this email reply to one of HQ's emails to you (about this request)? */
+	public static function has_admin_token( array $mail, $request_id ) {
+		return false !== strpos( $mail['refs'], '-a' . self::admin_token( $request_id ) );
+	}
+
+	/**
+	 * True when the receiving mail server says the sender address was faked
+	 * (DMARC fail, or SPF fail with no valid DKIM signature).
+	 */
+	public static function auth_failed( array $mail ) {
+		if ( ! preg_match_all( '/^(?:Authentication-Results|ARC-Authentication-Results|Received-SPF):.*$/im', (string) $mail['raw_headers'], $m ) ) {
+			return false;
+		}
+		$text = strtolower( implode( "\n", $m[0] ) );
+		if ( preg_match( '/\bdmarc=fail\b/', $text ) ) {
+			return true;
+		}
+		return (bool) preg_match( '/\bspf=fail\b|^received-spf:\s*fail\b/m', $text ) && ! preg_match( '/\bdkim=pass\b/', $text );
 	}
 
 	public static function set_message_id( $phpmailer ) {
@@ -269,16 +297,42 @@ class WHQ_Inbound {
 		if ( '' === $body && ! $atts ) {
 			return 'empty';
 		}
+		// Only show it to the client if it was actually sent to them. If it went to
+		// anyone else (e.g. forwarded to another client), keep it as a private note.
+		$contacts = array_map( function ( $u ) {
+			return strtolower( $u->user_email );
+		}, WHQ_DB::get_client_users( $req->client_id ) );
+		$to_them  = (bool) array_intersect( $mail['to'], $contacts );
+		$others   = array_diff( $mail['to'], $contacts, array( self::address() ) );
+		$private  = ! $to_them || self::sent_to_other_clients( $others, $req->client_id );
+		if ( $private ) {
+			/* translators: %s email addresses */
+			$body = sprintf( __( 'Sent from the HQ mailbox to %s (not only this client), so the client can\'t see this:', 'webman-hq' ), implode( ', ', $mail['to'] ) ) . "\n\n" . $body;
+		}
 		$admin_id = self::first_admin_id();
-		$msg_id   = WHQ_DB::add_message( $req->id, $admin_id, 'admin', $body, false, 'email' );
-		$files    = WHQ_Files::attach( array( 'attachments' => $atts ), $req->client_id, $req->id, $msg_id, $admin_id );
-		WHQ_Files::add_links( self::share_links( $body ), $req->client_id, $req->id, $msg_id );
+		$msg_id   = WHQ_DB::add_message( $req->id, $admin_id, 'admin', $body, $private, 'email' );
+		$files    = WHQ_Files::attach( array( 'attachments' => $atts ), $req->client_id, $req->id, $msg_id, $admin_id, $private );
+		WHQ_Files::add_links( self::share_links( $body ), $req->client_id, $req->id, $msg_id, $private );
+		if ( $private ) {
+			return 'logged_private';
+		}
 		WHQ_DB::update_request( $req->id, array( 'last_actor' => 'admin' ) );
 		/* translators: %s request title */
 		WHQ_DB::log( $req->client_id, $req->id, 'admin_reply', sprintf( __( 'New reply on: %s', 'webman-hq' ), $req->title ) );
 		self::remember( $mail['message_id'], $req->id );
 		self::note_skipped( $req->id, $files );
 		return 'logged';
+	}
+
+	/** Is any of these addresses a contact of a different client? */
+	private static function sent_to_other_clients( array $emails, $client_id ) {
+		foreach ( $emails as $email ) {
+			$u = get_user_by( 'email', $email );
+			if ( $u && ( $other = (int) get_user_meta( $u->ID, 'whq_client_id', true ) ) && $other !== (int) $client_id ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/* ---------- Email IDs -> requests (so replies without [HQ-n] still match) ---------- */
@@ -335,6 +389,13 @@ class WHQ_Inbound {
 				return 'empty';
 			}
 			$admin_id = ( $user && user_can( $user, WHQ_Admin::CAP ) ) ? $user->ID : self::first_admin_id();
+			if ( ! self::has_admin_token( $mail, $req->id ) || self::auth_failed( $mail ) ) {
+				// Anyone can type your address in a "From" line. Without proof this is a
+				// reply to HQ's email to you, never send it on to the client.
+				$r = WHQ_Requests::admin_reply( $req, $admin_id, __( 'Email from your address that HQ couldn\'t confirm came from you. Not sent to the client:', 'webman-hq' ) . "\n\n" . $body, true, '', $links, array( 'attachments' => $atts, 'channel' => 'email' ) );
+				self::notify_admin_unhandled( $from, $mail['subject'], $body, __( 'This email used your address, but it wasn\'t a reply to one of HQ\'s emails to you, so HQ saved it as a private note and did NOT send it to the client. To answer a client by email, reply to HQ\'s notification email, or reply from HQ itself.', 'webman-hq' ) );
+				return 'admin_unverified';
+			}
 			$r = WHQ_Requests::admin_reply( $req, $admin_id, $body, false, '', $links, array( 'attachments' => $atts, 'channel' => 'email' ) );
 			self::remember( $mail['message_id'], $req->id );
 			self::note_skipped( $req->id, $r );
@@ -342,6 +403,10 @@ class WHQ_Inbound {
 		}
 
 		$client_id = $user ? (int) get_user_meta( $user->ID, 'whq_client_id', true ) : 0;
+		if ( $client_id && self::auth_failed( $mail ) ) {
+			self::notify_admin_unhandled( $from, $mail['subject'], $body, __( 'This email claims to be from one of your clients, but their email provider says it wasn\'t sent by them (it may be faked), so it wasn\'t added to HQ. If it looks genuine, check with the client.', 'webman-hq' ), $mail['from_name'] );
+			return 'spoofed';
+		}
 		if ( ! $client_id ) {
 			self::notify_admin_unhandled( $from, $mail['subject'], $body, __( 'This email came from an address that isn\'t a contact in HQ, so it wasn\'t added. If it\'s a client, add this address as a contact and ask them to send it again. Any attachments are still in the HQ mailbox.', 'webman-hq' ), $mail['from_name'] );
 			return 'unknown_sender';

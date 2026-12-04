@@ -267,6 +267,16 @@ class WHQ_Admin {
 								</label>
 								<label><input type="checkbox" name="internal" value="1"> <?php esc_html_e( 'Private note (client won\'t see it)', 'webman-hq' ); ?></label>
 							</p>
+							<?php
+							$whq_to = array_map( function ( $u ) {
+								return $u->display_name . ' <' . $u->user_email . '>';
+							}, WHQ_DB::get_client_users( $req->client_id ) );
+							?>
+							<p class="whq-sendto"><strong><?php
+								/* translators: %s client business name */
+								printf( esc_html__( 'Emailed to %s:', 'webman-hq' ), esc_html( self::client_name( $req->client_id ) ) );
+							?></strong> <?php echo $whq_to ? esc_html( implode( ', ', $whq_to ) ) : esc_html__( 'nobody (this client has no contacts yet)', 'webman-hq' ); ?>
+							<br><span class="description"><?php esc_html_e( 'Private notes are never emailed or shown to the client.', 'webman-hq' ); ?></span></p>
 							<p><button class="button button-primary button-large"><?php esc_html_e( 'Send', 'webman-hq' ); ?></button></p>
 						</form>
 					</div>

@@ -80,3 +80,13 @@ Clients can reply to any HQ email, or email a new request, without logging in. Y
 3. Optional but recommended: a SiteGround cron job every 2 minutes running `php /path/to/wp-cron.php` (the exact command is shown on the settings page).
 
 How emails are matched: HQ's emails carry a reference like [HQ-42] in the subject and thread headers. A reply from one of the client's contacts is added to that request; a new email from a contact starts a new request; an email from you is sent to the client as your reply. Replies you send from the HQ mailbox itself (webmail or phone) are picked up from its Sent folder and logged on the request. Anything else (unknown senders) is forwarded to you; auto-replies and bounces are ignored. Quoted history and signatures are removed; attachments are checked like uploads; Google Drive/WeTransfer/Dropbox links become link chips. Only emails that arrive after you turn it on are read.
+
+## Keeping clients apart (0.4.2)
+
+- Portal: every request, message and file is checked against the logged-in client. Private notes and internal files are never shown to clients.
+- Outgoing emails only ever go to the contacts of the request's own client, looked up in HQ, never to an address taken from an incoming email.
+- An email only joins a request if the sender is a contact of that request's client. Otherwise it becomes a new request in the sender's own account (or is forwarded to you if HQ doesn't know them).
+- Your replies by email are only sent on to a client if they're a reply to HQ's notification email to you (proved by a secret code in the hidden thread headers). An email that just uses your address is saved as a private note and you're told.
+- Emails their provider marks as faked (DMARC/SPF fail) are not added; you're told.
+- Emails you send from the HQ mailbox are only shown to the client if they were sent to that client's contacts and no other client. Otherwise they're kept as a private note.
+- The admin reply box shows exactly who the reply will be emailed to.

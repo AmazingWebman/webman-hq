@@ -14,6 +14,8 @@ class WHQ_Mime {
 	public static function parse( $raw ) {
 		$out = array(
 			'headers'     => array(),
+			'raw_headers' => '',
+			'to'          => array(),
 			'from'        => '',
 			'from_name'   => '',
 			'subject'     => '',
@@ -25,8 +27,11 @@ class WHQ_Mime {
 		);
 		$raw = str_replace( "\r\n", "\n", (string) $raw );
 		list( $head, $body ) = self::split( $raw );
-		$headers        = self::headers( $head );
-		$out['headers'] = $headers;
+		$headers            = self::headers( $head );
+		$out['headers']     = $headers;
+		$out['raw_headers'] = preg_replace( "/\n[ \t]+/", ' ', $head );
+		preg_match_all( '/[A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', self::decode_header( ( $headers['to'] ?? '' ) . ', ' . ( $headers['cc'] ?? '' ) ), $m );
+		$out['to'] = array_values( array_unique( array_map( 'strtolower', $m[0] ) ) );
 
 		list( $out['from'], $out['from_name'] ) = self::address( $headers['from'] ?? '' );
 		$out['subject']    = trim( self::decode_header( $headers['subject'] ?? '' ) );

@@ -27,7 +27,7 @@ class WHQ_Mailer {
 			$headers[] = 'Reply-To: ' . $s['support_email'];
 		}
 		$reply_note = '';
-		if ( $allow_reply && WHQ_Inbound::decorate( $subject, $headers, $req ) ) {
+		if ( $allow_reply && WHQ_Inbound::decorate( $subject, $headers, $req, $audience ) ) {
 			if ( 'admin' === $audience ) {
 				$reply_note = $req ? __( 'Reply to this email to answer the client. They\'ll see your reply in HQ.', 'webman-hq' ) : '';
 			} else {

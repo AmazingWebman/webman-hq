@@ -46,3 +46,4 @@ details.whq-box summary { cursor: pointer; padding: 4px 0; }
 .whq-file span { color: #50575E; }
 .whq-file--img { padding: 0; border: 0; }
 .whq-file--img img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; display: block; }
+.whq-sendto { background: #F0F6FC; border-left: 3px solid #2271B1; padding: 8px 12px; margin: 8px 0; }
