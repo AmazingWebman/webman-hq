@@ -193,7 +193,8 @@ textarea.whq-input { resize: vertical; }
 .whq-help__item ol { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; line-height: 1.55; color: var(--whq-text); display: flex; flex-direction: column; gap: 4px; }
 .whq-help__item p { font-size: 14px; color: var(--whq-text); margin: 0 0 6px; }
 .whq-help a { font-weight: 600; }
-.whq-help__video { width: 100%; max-width: 360px; aspect-ratio: 1 / 1; border-radius: 12px; background: #08090B; display: block; margin: 4px 0 6px; }
+.whq-help__video { width: 100%; max-width: 360px; aspect-ratio: 1 / 1; border-radius: 12px; background: #08090B; display: block; margin: 8px 0 14px; }
+.whq-help__video + .whq-hint { margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--whq-line); }
 .whq-attach-limit { font-size: 13px; margin: -2px 0 0 4px; }
 .whq-linkbox { display: flex; flex-direction: column; gap: 8px; }
 .whq-linkbox[open] { gap: 8px; }
