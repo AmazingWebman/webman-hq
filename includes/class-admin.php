@@ -487,6 +487,280 @@ class WHQ_Admin {
 		</div>
 		<?php
 	}
+
+	/* ---------- Clients ---------- */
+
+	public static function page_clients() {
+		if ( ! empty( $_GET['id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::page_client( absint( $_GET['id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			return;
+		}
+		$clients = WHQ_DB::get_clients();
+		?>
+		<div class="wrap whq-admin">
+			<h1><?php esc_html_e( 'Clients', 'webman-hq' ); ?></h1>
+
+			<details class="whq-box whq-narrow" <?php echo $clients ? '' : 'open'; ?>>
+				<summary><strong><?php esc_html_e( '+ Add a client', 'webman-hq' ); ?></strong></summary>
+				<?php self::form_open( 'add_client' ); ?>
+					<table class="form-table" role="presentation">
+						<tr><th><label for="whq-bn"><?php esc_html_e( 'Business name', 'webman-hq' ); ?></label></th><td><input id="whq-bn" name="business_name" class="regular-text" required></td></tr>
+						<tr><th><label for="whq-fn"><?php esc_html_e( 'Contact first name', 'webman-hq' ); ?></label></th><td><input id="whq-fn" name="first_name" class="regular-text" required></td></tr>
+						<tr><th><label for="whq-ln"><?php esc_html_e( 'Contact last name', 'webman-hq' ); ?></label></th><td><input id="whq-ln" name="last_name" class="regular-text"></td></tr>
+						<tr><th><label for="whq-em"><?php esc_html_e( 'Contact email', 'webman-hq' ); ?></label></th><td><input id="whq-em" type="email" name="email" class="regular-text" required></td></tr>
+						<tr><th><label for="whq-ph"><?php esc_html_e( 'Phone', 'webman-hq' ); ?></label></th><td><input id="whq-ph" name="phone" class="regular-text"></td></tr>
+						<tr><th><label for="whq-ws"><?php esc_html_e( 'Websites', 'webman-hq' ); ?></label></th><td><textarea id="whq-ws" name="sites" rows="3" class="large-text" placeholder="https://eventsbyknight.co.uk"></textarea><p class="description"><?php esc_html_e( 'One web address per line.', 'webman-hq' ); ?></p></td></tr>
+						<tr><th><?php esc_html_e( 'Welcome email', 'webman-hq' ); ?></th><td><label><input type="checkbox" name="send_welcome" value="1" checked> <?php esc_html_e( 'Email them a login link now', 'webman-hq' ); ?></label></td></tr>
+					</table>
+					<p><button class="button button-primary"><?php esc_html_e( 'Add client', 'webman-hq' ); ?></button></p>
+				</form>
+			</details>
+
+			<table class="widefat striped whq-table">
+				<thead><tr>
+					<th><?php esc_html_e( 'Business', 'webman-hq' ); ?></th>
+					<th><?php esc_html_e( 'People', 'webman-hq' ); ?></th>
+					<th><?php esc_html_e( 'Websites', 'webman-hq' ); ?></th>
+					<th><?php esc_html_e( 'Open requests', 'webman-hq' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php if ( ! $clients ) : ?>
+					<tr><td colspan="4"><?php esc_html_e( 'No clients yet.', 'webman-hq' ); ?></td></tr>
+				<?php endif; ?>
+				<?php foreach ( $clients as $c ) : ?>
+					<tr>
+						<td><a class="row-title" href="<?php echo esc_url( self::clients_url( array( 'id' => $c->id ) ) ); ?>"><?php echo esc_html( $c->business_name ); ?></a></td>
+						<td><?php echo esc_html( implode( ', ', wp_list_pluck( WHQ_DB::get_client_users( $c->id ), 'display_name' ) ) ); ?></td>
+						<td><?php echo esc_html( implode( ', ', array_map( array( 'WHQ_DB', 'site_label' ), WHQ_DB::get_sites( $c->id ) ) ) ); ?></td>
+						<td><?php echo (int) WHQ_DB::count_requests( array( 'client_id' => $c->id, 'statuses' => whq_open_statuses() ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	private static function page_client( $id ) {
+		$c = WHQ_DB::get_client( $id );
+		if ( ! $c ) {
+			echo '<div class="wrap"><h1>' . esc_html__( 'Client not found', 'webman-hq' ) . '</h1></div>';
+			return;
+		}
+		$users    = WHQ_DB::get_client_users( $id );
+		$sites    = WHQ_DB::get_sites( $id );
+		$requests = WHQ_DB::get_requests( array( 'client_id' => $id, 'limit' => 50 ) );
+		?>
+		<div class="wrap whq-admin">
+			<p><a href="<?php echo esc_url( self::clients_url() ); ?>">&larr; <?php esc_html_e( 'Clients', 'webman-hq' ); ?></a></p>
+			<h1 class="wp-heading-inline"><?php echo esc_html( $c->business_name ); ?></h1>
+			<a class="page-title-action" href="<?php echo esc_url( self::inbox_url( array( 'new' => 1, 'client' => $id ) ) ); ?>"><?php esc_html_e( 'Add request', 'webman-hq' ); ?></a>
+			<hr class="wp-header-end">
+
+			<div class="whq-cols">
+				<div class="whq-col-main">
+					<div class="whq-box">
+						<h2><?php esc_html_e( 'Requests', 'webman-hq' ); ?></h2>
+						<table class="widefat striped whq-table">
+							<tbody>
+							<?php if ( ! $requests ) : ?>
+								<tr><td><?php esc_html_e( 'No requests yet.', 'webman-hq' ); ?></td></tr>
+							<?php endif; ?>
+							<?php foreach ( $requests as $r ) : ?>
+								<tr>
+									<td><a href="<?php echo esc_url( self::inbox_url( array( 'id' => $r->id ) ) ); ?>"><?php echo esc_html( $r->title ); ?></a></td>
+									<td><?php echo whq_status_badge( $r->status ); // phpcs:ignore WordPress.Security.EscapeOutput ?></td>
+									<td><?php echo esc_html( whq_when( $r->updated_at ) ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+							</tbody>
+						</table>
+					</div>
+
+					<div class="whq-box">
+						<h2><?php esc_html_e( 'People who can log in', 'webman-hq' ); ?></h2>
+						<table class="widefat whq-table">
+							<tbody>
+							<?php foreach ( $users as $u ) : ?>
+								<?php $last = get_user_meta( $u->ID, 'whq_last_login', true ); ?>
+								<tr>
+									<td><strong><?php echo esc_html( $u->display_name ); ?></strong><br><?php echo esc_html( $u->user_email ); ?></td>
+									<td><?php echo $last ? esc_html( sprintf( /* translators: %s time */ __( 'Last login %s', 'webman-hq' ), strtolower( whq_when( $last ) ) ) ) : esc_html__( 'Not logged in yet', 'webman-hq' ); ?></td>
+									<td>
+										<?php self::form_open( 'send_login' ); ?>
+											<input type="hidden" name="user_id" value="<?php echo (int) $u->ID; ?>">
+											<button class="button"><?php esc_html_e( 'Email a login link', 'webman-hq' ); ?></button>
+										</form>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+							</tbody>
+						</table>
+						<details>
+							<summary><?php esc_html_e( '+ Add a person', 'webman-hq' ); ?></summary>
+							<?php self::form_open( 'add_contact' ); ?>
+								<input type="hidden" name="client_id" value="<?php echo (int) $id; ?>">
+								<p class="whq-inline">
+									<input name="first_name" placeholder="<?php esc_attr_e( 'First name', 'webman-hq' ); ?>" required>
+									<input name="last_name" placeholder="<?php esc_attr_e( 'Last name', 'webman-hq' ); ?>">
+									<input type="email" name="email" placeholder="<?php esc_attr_e( 'Email', 'webman-hq' ); ?>" required>
+								</p>
+								<p><label><input type="checkbox" name="send_welcome" value="1" checked> <?php esc_html_e( 'Email them a login link now', 'webman-hq' ); ?></label></p>
+								<p><button class="button"><?php esc_html_e( 'Add person', 'webman-hq' ); ?></button></p>
+							</form>
+						</details>
+					</div>
+				</div>
+
+				<div class="whq-col-side">
+					<div class="whq-box">
+						<h2><?php esc_html_e( 'Business details', 'webman-hq' ); ?></h2>
+						<?php self::form_open( 'update_client' ); ?>
+							<input type="hidden" name="client_id" value="<?php echo (int) $id; ?>">
+							<p><label><?php esc_html_e( 'Business name', 'webman-hq' ); ?><br><input name="business_name" class="large-text" value="<?php echo esc_attr( $c->business_name ); ?>" required></label></p>
+							<p><label><?php esc_html_e( 'Phone', 'webman-hq' ); ?><br><input name="phone" class="large-text" value="<?php echo esc_attr( $c->phone ); ?>"></label></p>
+							<p><label><?php esc_html_e( 'Address', 'webman-hq' ); ?><br><textarea name="address" rows="3" class="large-text"><?php echo esc_textarea( (string) $c->address ); ?></textarea></label></p>
+							<p><label><?php esc_html_e( 'Private notes', 'webman-hq' ); ?><br><textarea name="notes" rows="4" class="large-text"><?php echo esc_textarea( (string) $c->notes ); ?></textarea></label></p>
+							<p><button class="button"><?php esc_html_e( 'Save', 'webman-hq' ); ?></button></p>
+						</form>
+					</div>
+
+					<div class="whq-box">
+						<h2><?php esc_html_e( 'Websites', 'webman-hq' ); ?></h2>
+						<ul class="whq-sitelist">
+							<?php foreach ( $sites as $s ) : ?>
+								<li>
+									<a href="<?php echo esc_url( $s->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( WHQ_DB::site_label( $s ) ); ?></a>
+									<?php self::form_open( 'delete_site', 'class="whq-inline-form" onsubmit="return confirm(\'' . esc_js( __( 'Remove this website?', 'webman-hq' ) ) . '\')"' ); ?>
+										<input type="hidden" name="site_id" value="<?php echo (int) $s->id; ?>">
+										<button class="button-link button-link-delete"><?php esc_html_e( 'Remove', 'webman-hq' ); ?></button>
+									</form>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+						<?php self::form_open( 'add_site' ); ?>
+							<input type="hidden" name="client_id" value="<?php echo (int) $id; ?>">
+							<p><input name="name" class="large-text" placeholder="<?php esc_attr_e( 'Name (optional), e.g. DJ Knight', 'webman-hq' ); ?>"></p>
+							<p><input type="url" name="url" class="large-text" placeholder="https://" required></p>
+							<p><button class="button"><?php esc_html_e( 'Add website', 'webman-hq' ); ?></button></p>
+						</form>
+					</div>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/* ---------- Settings ---------- */
+
+	public static function page_settings() {
+		$s = WHQ_Settings::all();
+		$fields = array(
+			'business_name' => array( __( 'Your business name', 'webman-hq' ), 'text', '' ),
+			'portal_name'   => array( __( 'Portal name', 'webman-hq' ), 'text', '' ),
+			'wordmark'      => array( __( 'Wordmark text', 'webman-hq' ), 'text', __( 'Shown after the ">" in the top bar when there\'s no logo.', 'webman-hq' ) ),
+			'logo_url'      => array( __( 'Logo image URL', 'webman-hq' ), 'url', __( 'Optional. Replaces the wordmark.', 'webman-hq' ) ),
+			'accent'        => array( __( 'Accent colour', 'webman-hq' ), 'color', '' ),
+			'reply_time'    => array( __( 'Reply-time promise', 'webman-hq' ), 'text', __( 'Shown to clients: "We reply within …"', 'webman-hq' ) ),
+			'notify_email'  => array( __( 'Send new requests and replies to', 'webman-hq' ), 'email', '' ),
+			'from_name'     => array( __( 'Emails come from (name)', 'webman-hq' ), 'text', '' ),
+			'from_email'    => array( __( 'Emails come from (address)', 'webman-hq' ), 'email', __( 'Use an address on your own domain, set up in SiteGround, so emails don\'t land in spam.', 'webman-hq' ) ),
+			'support_email' => array( __( 'Client replies go to', 'webman-hq' ), 'email', '' ),
+			'portal_path'   => array( __( 'Portal path', 'webman-hq' ), 'text', __( 'Leave empty when HQ has its own site (hq.theamazingwebman.com). Set e.g. "hq" to run it at /hq on a shared site.', 'webman-hq' ) ),
+			'max_upload_mb' => array( __( 'Max upload size (MB)', 'webman-hq' ), 'number', sprintf( /* translators: %d MB */ __( 'Your server currently allows up to %d MB per upload. Bigger files can be shared as a link.', 'webman-hq' ), (int) floor( wp_max_upload_size() / MB_IN_BYTES ) ) ),
+		);
+		?>
+		<div class="wrap whq-admin">
+			<h1><?php esc_html_e( 'Webman HQ settings', 'webman-hq' ); ?></h1>
+			<?php self::form_open( 'save_settings' ); ?>
+				<table class="form-table" role="presentation">
+					<?php foreach ( $fields as $key => $f ) : ?>
+						<tr>
+							<th><label for="whq-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $f[0] ); ?></label></th>
+							<td>
+								<input id="whq-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" type="<?php echo esc_attr( $f[1] ); ?>" class="regular-text" value="<?php echo esc_attr( $s[ $key ] ); ?>" <?php echo 'number' === $f[1] ? 'min="1" max="512"' : ''; ?>>
+								<?php if ( $f[2] ) : ?><p class="description"><?php echo esc_html( $f[2] ); ?></p><?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</table>
+				<p><button class="button button-primary"><?php esc_html_e( 'Save settings', 'webman-hq' ); ?></button></p>
+			</form>
+
+			<h2><?php esc_html_e( 'Check emails are working', 'webman-hq' ); ?></h2>
+			<?php self::form_open( 'test_email' ); ?>
+				<p><?php
+					/* translators: %s email */
+					printf( esc_html__( 'Sends a test email to %s.', 'webman-hq' ), esc_html( $s['notify_email'] ) );
+				?> <button class="button"><?php esc_html_e( 'Send test email', 'webman-hq' ); ?></button></p>
+			</form>
+			<?php self::inbound_section( $s ); ?>
+
+			<p class="description"><?php
+				/* translators: %s portal URL */
+				printf( esc_html__( 'Your clients log in at: %s', 'webman-hq' ), '<a href="' . esc_url( WHQ_Portal::url( 'login' ) ) . '" target="_blank" rel="noopener">' . esc_html( WHQ_Portal::url( 'login' ) ) . '</a>' ); // phpcs:ignore WordPress.Security.EscapeOutput
+			?></p>
+		</div>
+		<?php
+	}
+
+	/* ---------- Form handlers ---------- */
+
+	private static function request_from_post() {
+		$req = WHQ_DB::get_request( absint( self::p( 'request_id' ) ) );
+		if ( ! $req ) {
+			wp_die( esc_html__( 'Request not found.', 'webman-hq' ) );
+		}
+		return $req;
+	}
+
+	public static function handle_reply() {
+		self::guard( 'whq_reply' );
+		$req    = self::request_from_post();
+		$result = WHQ_Requests::admin_reply(
+			$req,
+			get_current_user_id(),
+			sanitize_textarea_field( self::p( 'message' ) ),
+			! empty( $_POST['internal'] ), // phpcs:ignore WordPress.Security.NonceVerification
+			sanitize_key( self::p( 'status' ) ),
+			sanitize_textarea_field( self::p( 'links' ) ),
+			'ready' === self::p( 'status' ) ? array( 'check_list' => self::p( 'check_list' ) ) : array()
+		);
+		if ( 'ready' === self::p( 'status' ) && '' !== trim( self::p( 'check_list' ) ) && ! WHQ_Checks::parse( self::p( 'check_list' ) ) ) {
+			WHQ_Portal::flash( 'error', __( 'Those pages to check don\'t contain a web address, so no links were included.', 'webman-hq' ) );
+		}
+		WHQ_Portal::flash( 'success', __( 'Saved.', 'webman-hq' ) );
+		foreach ( $result['file_errors'] as $err ) {
+			WHQ_Portal::flash( 'error', $err );
+		}
+		self::back( self::inbox_url( array( 'id' => $req->id ) ) );
+	}
+
+	public static function handle_quote() {
+		self::guard( 'whq_quote' );
+		$req    = self::request_from_post();
+		$result = WHQ_Requests::admin_send_quote( $req, get_current_user_id(), self::p( 'amount' ), self::p( 'quote_text' ) );
+		if ( is_wp_error( $result ) ) {
+			WHQ_Portal::flash( 'error', $result->get_error_message() );
+		} else {
+			WHQ_Portal::flash( 'success', __( 'Quote sent to the client.', 'webman-hq' ) );
+		}
+		self::back( self::inbox_url( array( 'id' => $req->id ) ) );
+	}
+
+	public static function handle_edit_request() {
+		self::guard( 'whq_edit_request' );
+		$req     = self::request_from_post();
+		$site_id = absint( self::p( 'site_id' ) );
+		$site    = $site_id ? WHQ_DB::get_site( $site_id ) : null;
+		WHQ_DB::update_request( $req->id, array(
+			'title'   => mb_substr( sanitize_text_field( self::p( 'title' ) ), 0, 190 ) ?: $req->title,
+			'site_id' => ( $site && (int) $site->client_id === (int) $req->client_id ) ? $site_id : 0,
+		) );
+		WHQ_Portal::flash( 'success', __( 'Request updated.', 'webman-hq' ) );
+		self::back( self::inbox_url( array( 'id' => $req->id ) ) );
+	}
+
 	public static function handle_new_request() {
 		self::guard( 'whq_new_request' );
 		$client_id = absint( self::p( 'client_id' ) );
@@ -526,7 +800,6 @@ class WHQ_Admin {
 		}
 		self::back( self::inbox_url( array( 'id' => $id ) ) );
 	}
-
 
 	/**
 	 * Create a portal login for a client contact.
