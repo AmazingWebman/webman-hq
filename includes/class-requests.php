@@ -71,6 +71,16 @@ class WHQ_Requests {
 
 		$files = WHQ_Files::attach( $extra, $client_id, $id, 0, $user_id );
 		$links = WHQ_Files::add_links( $input['links'] ?? '', $client_id, $id );
+		// A voice-only request: use what they said as the request text and title.
+		if ( __( 'Voice note (have a listen below).', 'webman-hq' ) === $description ) {
+			$said = implode( "\n\n", WHQ_Transcribe::for_message( $id, 0 ) );
+			if ( '' !== trim( $said ) ) {
+				WHQ_DB::update_request( $id, array(
+					'description' => $said,
+					'title'       => mb_substr( whq_title_from_text( $said ), 0, 190 ),
+				) );
+			}
+		}
 		$req   = WHQ_DB::get_request( $id );
 		/* translators: %s request title */
 		WHQ_DB::log( $client_id, $id, 'created', sprintf( __( 'You asked for: %s', 'webman-hq' ), $req->title ) );

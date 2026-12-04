@@ -14,7 +14,7 @@ class WHQ_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notices' ) );
 
-		$actions = array( 'reply', 'quote', 'edit_request', 'new_request', 'add_client', 'update_client', 'add_contact', 'send_login', 'add_site', 'delete_site', 'save_settings', 'test_email', 'save_inbound', 'check_inbound' );
+		$actions = array( 'reply', 'quote', 'edit_request', 'new_request', 'add_client', 'update_client', 'add_contact', 'send_login', 'add_site', 'delete_site', 'save_settings', 'test_email', 'save_inbound', 'check_inbound', 'save_stt', 'transcribe' );
 		foreach ( $actions as $action ) {
 			add_action( 'admin_post_whq_' . $action, array( __CLASS__, 'handle_' . $action ) );
 		}
@@ -213,7 +213,16 @@ class WHQ_Admin {
 						echo '<span class="whq-pill">' . esc_html__( 'Expires soon: download it', 'webman-hq' ) . '</span>';
 					}
 				} elseif ( WHQ_Files::is_audio( $f ) ) {
-					echo '<span class="whq-file whq-file--audio"><strong>' . esc_html( WHQ_Files::is_voice_note( $f ) ? __( 'Voice note', 'webman-hq' ) : $f->original_name ) . '</strong><audio controls preload="metadata" src="' . esc_url( $url ) . '"></audio><a href="' . esc_url( $url ) . '">' . esc_html__( 'Download', 'webman-hq' ) . '</a></span>';
+					echo '<span class="whq-file whq-file--audio"><strong>' . esc_html( WHQ_Files::is_voice_note( $f ) ? __( 'Voice note', 'webman-hq' ) : $f->original_name ) . '</strong><audio controls preload="metadata" src="' . esc_url( $url ) . '"></audio>';
+					if ( ! empty( $f->transcript ) ) {
+						echo '<span class="whq-transcript"><em>' . esc_html__( 'Transcript', 'webman-hq' ) . ':</em> ' . esc_html( $f->transcript ) . '</span>';
+					} elseif ( WHQ_Transcribe::enabled() && 'done' !== $f->transcript_status ) {
+						$t_url = wp_nonce_url( admin_url( 'admin-post.php?action=whq_transcribe&file=' . (int) $f->id ), 'whq_transcribe_' . (int) $f->id );
+						echo '<span class="whq-transcript">' . ( 'failed' === $f->transcript_status ? esc_html__( 'Transcript failed.', 'webman-hq' ) . ' ' : '' ) . '<a href="' . esc_url( $t_url ) . '">' . esc_html__( 'Transcribe now', 'webman-hq' ) . '</a></span>';
+					} elseif ( 'done' === $f->transcript_status ) {
+						echo '<span class="whq-transcript"><em>' . esc_html__( 'No speech heard.', 'webman-hq' ) . '</em></span>';
+					}
+					echo '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Download', 'webman-hq' ) . '</a></span>';
 				} elseif ( WHQ_Files::is_video( $f ) ) {
 					echo '<span class="whq-file whq-file--video"><video controls preload="metadata" src="' . esc_url( $url ) . '"></video><a href="' . esc_url( $url ) . '">' . esc_html( $f->original_name ) . '</a> <span>(' . esc_html( WHQ_Files::human_size( $f->size ) ) . ')</span></span>';
 				} elseif ( WHQ_Files::is_image( $f ) ) {
@@ -701,6 +710,7 @@ class WHQ_Admin {
 				?> <button class="button"><?php esc_html_e( 'Send test email', 'webman-hq' ); ?></button></p>
 			</form>
 			<?php self::inbound_section( $s ); ?>
+			<?php self::stt_section( $s ); ?>
 
 			<p class="description"><?php
 				/* translators: %s portal URL */
@@ -1015,6 +1025,81 @@ class WHQ_Admin {
 			</form>
 			<p class="description"><?php esc_html_e( 'For checks every 2 minutes even when nobody visits HQ, add a cron job in SiteGround (Site Tools → Devs → Cron Jobs), set to run every 2 minutes, with this command:', 'webman-hq' ); ?><br><code><?php echo esc_html( $cron ); ?></code></p>
 		<?php endif;
+	}
+
+	/** Settings: turn voice notes into text. */
+	private static function stt_section( $s ) {
+		$has_key = '' !== WHQ_Transcribe::api_key();
+		$err     = (string) get_option( 'whq_stt_last_error', '' );
+		?>
+		<hr>
+		<h2 id="whq-stt"><?php esc_html_e( 'Voice note transcripts', 'webman-hq' ); ?></h2>
+		<p><?php esc_html_e( 'Turns every voice note (recorded in HQ or sent by email) into text. The words are saved with the recording, shown under it, and included in HQ\'s emails to you, so you have a written record of what was said.', 'webman-hq' ); ?></p>
+		<p class="description"><?php esc_html_e( 'The audio is sent to the service you choose to be transcribed. ElevenLabs Scribe costs about $0.20 per hour of audio; OpenAI Whisper about $0.36 per hour. Prices are set by the provider.', 'webman-hq' ); ?></p>
+		<?php self::form_open( 'save_stt', 'autocomplete="off"' ); ?>
+			<table class="form-table" role="presentation">
+				<tr><th><label for="whq-stt-p"><?php esc_html_e( 'Service', 'webman-hq' ); ?></label></th><td>
+					<select id="whq-stt-p" name="stt_provider">
+						<option value=""><?php esc_html_e( 'Off', 'webman-hq' ); ?></option>
+						<?php foreach ( WHQ_Transcribe::providers() as $k => $p ) : ?>
+							<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $s['stt_provider'], $k ); ?>><?php echo esc_html( $p[0] ); ?></option>
+						<?php endforeach; ?>
+					</select></td></tr>
+				<tr><th><label for="whq-stt-k"><?php esc_html_e( 'API key', 'webman-hq' ); ?></label></th><td>
+					<input id="whq-stt-k" name="stt_key" type="password" class="regular-text" value="" autocomplete="new-password" placeholder="<?php echo $has_key ? esc_attr__( 'Saved. Leave empty to keep it.', 'webman-hq' ) : ''; ?>">
+					<p class="description"><?php esc_html_e( 'ElevenLabs: your profile → API keys (give it Speech to Text access). OpenAI: platform.openai.com → API keys. Stored encrypted.', 'webman-hq' ); ?></p></td></tr>
+				<tr><th><label for="whq-stt-m"><?php esc_html_e( 'Model', 'webman-hq' ); ?></label></th><td>
+					<input id="whq-stt-m" name="stt_model" type="text" class="regular-text" value="<?php echo esc_attr( $s['stt_model'] ); ?>" placeholder="scribe_v2 / whisper-1">
+					<p class="description"><?php esc_html_e( 'Optional. Leave empty for the default (ElevenLabs: scribe_v2, OpenAI: whisper-1).', 'webman-hq' ); ?></p></td></tr>
+			</table>
+			<p><button class="button button-primary"><?php esc_html_e( 'Save and test', 'webman-hq' ); ?></button></p>
+		</form>
+		<?php if ( WHQ_Transcribe::enabled() && $err ) : ?>
+			<p class="description"><?php
+				/* translators: %s error */
+				printf( esc_html__( 'Last problem: %s', 'webman-hq' ), esc_html( $err ) );
+			?></p>
+		<?php endif;
+	}
+
+	public static function handle_save_stt() {
+		self::guard( 'whq_save_stt' );
+		$provider = sanitize_key( self::p( 'stt_provider' ) );
+		$provider = isset( WHQ_Transcribe::providers()[ $provider ] ) ? $provider : '';
+		$model    = preg_replace( '/[^a-z0-9._-]/i', '', self::p( 'stt_model' ) );
+		WHQ_Settings::update( array( 'stt_provider' => $provider, 'stt_model' => $model ) );
+		$key = isset( $_POST['stt_key'] ) ? trim( (string) wp_unslash( $_POST['stt_key'] ) ) : ''; // phpcs:ignore WordPress.Security -- checked in guard(); a key, used as typed.
+		if ( '' !== $key ) {
+			WHQ_Transcribe::save_key( $key );
+		}
+		if ( ! $provider ) {
+			WHQ_Portal::flash( 'success', __( 'Voice note transcripts are off.', 'webman-hq' ) );
+		} elseif ( '' === WHQ_Transcribe::api_key() ) {
+			WHQ_Portal::flash( 'info', __( 'Saved. Add your API key to turn on transcripts.', 'webman-hq' ) );
+		} else {
+			$test = WHQ_Transcribe::test( $provider, WHQ_Transcribe::api_key() );
+			if ( is_wp_error( $test ) ) {
+				WHQ_Portal::flash( 'error', __( 'Saved, but the test didn\'t work: ', 'webman-hq' ) . $test->get_error_message() );
+			} else {
+				delete_option( 'whq_stt_last_error' );
+				WHQ_Portal::flash( 'success', __( 'Connected. New voice notes will be turned into text.', 'webman-hq' ) );
+			}
+		}
+		self::back( admin_url( 'admin.php?page=whq-settings#whq-stt' ) );
+	}
+
+	public static function handle_transcribe() {
+		$id = absint( $_GET['file'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- checked next.
+		if ( ! current_user_can( self::CAP ) || ! check_admin_referer( 'whq_transcribe_' . $id ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'webman-hq' ) );
+		}
+		$file = WHQ_Files::get( $id );
+		if ( ! $file ) {
+			wp_die( esc_html__( 'File not found.', 'webman-hq' ) );
+		}
+		$res = WHQ_Transcribe::transcribe_file( $file );
+		WHQ_Portal::flash( is_wp_error( $res ) ? 'error' : 'success', is_wp_error( $res ) ? $res->get_error_message() : __( 'Transcribed.', 'webman-hq' ) );
+		self::back( self::inbox_url( array( 'id' => (int) $file->request_id ) ) );
 	}
 
 	public static function handle_save_inbound() {

@@ -105,6 +105,18 @@ class WHQ_Mailer {
 		return self::send( $user->user_email, $subject, __( 'Log in to your account', 'webman-hq' ), $body, __( 'Log me in', 'webman-hq' ), $url, null, 'client', false );
 	}
 
+	/** "Voice note: ..." blocks for audio on a request or message, so emails carry the words. */
+	private static function transcripts( $request_id, $message_id, $skip_if_in ) {
+		$out = '';
+		foreach ( WHQ_Transcribe::for_message( $request_id, $message_id ) as $t ) {
+			if ( $skip_if_in && false !== strpos( (string) $skip_if_in, $t ) ) {
+				continue;
+			}
+			$out .= '<p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#6B7280">' . esc_html__( 'Voice note (transcript)', 'webman-hq' ) . '</p>' . self::quote_block( $t );
+		}
+		return $out;
+	}
+
 	/** You added a request for the client (after a call or meeting). */
 	public static function request_added_for_client( $req ) {
 		$to = self::client_recipients( $req->client_id, true );
@@ -120,6 +132,7 @@ class WHQ_Mailer {
 		);
 		$body  = self::p( $how[ $req->source ] ?? __( 'We\'ve added this request to HQ for you:', 'webman-hq' ) );
 		$body .= self::quote_block( $req->description );
+		$body .= self::transcripts( $req->id, 0, $req->description );
 		$body .= self::p( __( 'If anything\'s missing, add it to the request, along with any files.', 'webman-hq' ) );
 		/* translators: %s request title */
 		$subject = sprintf( __( 'Added to HQ: %s', 'webman-hq' ), $req->title );
@@ -290,6 +303,7 @@ class WHQ_Mailer {
 		if ( $message ) {
 			$body .= self::quote_block( $message );
 		}
+		$body .= self::transcripts( $req->id, (int) $message_id, '' );
 		if ( $message_id ) {
 			$body .= self::links_block( $req->id, $message_id );
 		}

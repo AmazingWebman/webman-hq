@@ -98,3 +98,7 @@ When you set a request to "Ready to check", paste one link or a whole list in "P
 ## Voice notes (0.7.0)
 
 Clients can record a voice note instead of typing, on "Ask for something" and in the reply box (up to 5 minutes; listen back, record again or delete before sending). It's sent as an audio file and plays in the client's portal and in your request view. Works in current Chrome, Safari (iPhone/Mac), Edge and Firefox on https; where a browser can't record, the button simply doesn't show.
+
+## Voice note transcripts (0.8.0)
+
+Settings → Voice note transcripts: choose ElevenLabs (Scribe) or OpenAI and add an API key (stored encrypted; "Save and test" checks it with a second of silence). Every audio file, whether recorded in HQ or attached to an email, is then transcribed straight away. The text is saved with the recording, shown under the player (clients: "Show what was said"; you: always shown), and included in HQ's emails to you. A voice-only request uses what was said as its text and title. If the service is down, HQ retries automatically (2, 10 and 20 minutes later) and you can press "Transcribe now".

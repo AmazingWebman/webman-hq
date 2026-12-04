@@ -361,3 +361,9 @@ textarea.whq-input { resize: vertical; }
 .whq-file__voice::before { content: "🎙 "; }
 @keyframes whq-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .whq-voice__dot { animation: none; } }
+.whq-transcript { font-size: 14px; }
+.whq-transcript summary { cursor: pointer; font-weight: 600; font-size: 13px; list-style: none; }
+.whq-transcript summary::-webkit-details-marker { display: none; }
+.whq-transcript summary::after { content: " ▾"; }
+.whq-transcript[open] summary::after { content: " ▴"; }
+.whq-transcript p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.45; }

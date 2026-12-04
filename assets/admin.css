@@ -64,3 +64,4 @@ details.whq-box summary { cursor: pointer; padding: 4px 0; }
 .whq-radios { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .whq-file--audio { display: inline-flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #DCDCDE; border-radius: 8px; background: #F6F7F7; }
 .whq-file--audio audio { width: 320px; max-width: 100%; height: 36px; }
+.whq-file--audio .whq-transcript { display: block; max-width: 520px; white-space: pre-wrap; background: #FFF; border-left: 3px solid #2271B1; padding: 4px 8px; }

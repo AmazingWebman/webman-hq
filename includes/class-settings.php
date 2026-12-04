@@ -23,6 +23,8 @@ class WHQ_Settings {
 			'support_email'   => get_option( 'admin_email' ),
 			'accent'          => '#4D7C0F',
 			'max_upload_mb'   => 100,
+			'stt_provider'    => '',
+			'stt_model'       => '',
 			'inbound_enabled' => 0,
 			'inbound_address' => '',
 			'imap_host'       => '',

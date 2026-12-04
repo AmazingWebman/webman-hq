@@ -113,6 +113,8 @@ class WHQ_Install {
 			link_url varchar(500) NOT NULL DEFAULT '',
 			size bigint(20) unsigned NOT NULL DEFAULT 0,
 			is_internal tinyint(1) NOT NULL DEFAULT 0,
+			transcript text NULL,
+			transcript_status varchar(10) NOT NULL DEFAULT '',
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			KEY request_id (request_id),

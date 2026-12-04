@@ -3,7 +3,7 @@
  * Plugin Name:       Webman HQ
  * Plugin URI:        https://theamazingwebman.com
  * Description:       Client portal for The Amazing Webman: client logins, work requests, messages and project tracking.
- * Version:           0.7.0
+ * Version:           0.8.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            The Amazing Webman
@@ -14,8 +14,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WHQ_VERSION', '0.7.0' );
-define( 'WHQ_DB_VERSION', '5' );
+define( 'WHQ_VERSION', '0.8.0' );
+define( 'WHQ_DB_VERSION', '6' );
 define( 'WHQ_FILE', __FILE__ );
 define( 'WHQ_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WHQ_URL', plugin_dir_url( __FILE__ ) );
@@ -30,6 +30,7 @@ require_once WHQ_DIR . 'includes/class-mailer.php';
 require_once WHQ_DIR . 'includes/class-imap.php';
 require_once WHQ_DIR . 'includes/class-mime.php';
 require_once WHQ_DIR . 'includes/class-inbound.php';
+require_once WHQ_DIR . 'includes/class-transcribe.php';
 require_once WHQ_DIR . 'includes/class-requests.php';
 require_once WHQ_DIR . 'includes/class-checks.php';
 require_once WHQ_DIR . 'includes/class-portal.php';
@@ -43,6 +44,7 @@ add_action( 'plugins_loaded', function () {
 	WHQ_Auth::init();
 	WHQ_Files::init();
 	WHQ_Inbound::init();
+	WHQ_Transcribe::init();
 	WHQ_Portal::init();
 	if ( is_admin() ) {
 		WHQ_Admin::init();

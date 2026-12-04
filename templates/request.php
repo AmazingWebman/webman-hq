@@ -25,7 +25,11 @@ $whq_files_html = function ( $list ) {
 		if ( WHQ_Files::is_link( $file ) ) {
 			echo '<a class="whq-file whq-file--link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>' . esc_html( $file->original_name ) . '</span></a>';
 		} elseif ( WHQ_Files::is_audio( $file ) ) {
-			echo '<div class="whq-file whq-file--audio"><span class="whq-file__voice">' . esc_html( WHQ_Files::is_voice_note( $file ) ? __( 'Voice note', 'webman-hq' ) : $file->original_name ) . '</span><audio controls preload="metadata" src="' . esc_url( $url ) . '"></audio></div>';
+			echo '<div class="whq-file whq-file--audio"><span class="whq-file__voice">' . esc_html( WHQ_Files::is_voice_note( $file ) ? __( 'Voice note', 'webman-hq' ) : $file->original_name ) . '</span><audio controls preload="metadata" src="' . esc_url( $url ) . '"></audio>';
+			if ( ! empty( $file->transcript ) ) {
+				echo '<details class="whq-transcript"><summary>' . esc_html__( 'Show what was said', 'webman-hq' ) . '</summary><p>' . esc_html( $file->transcript ) . '</p></details>';
+			}
+			echo '</div>';
 		} elseif ( WHQ_Files::is_video( $file ) ) {
 			echo '<div class="whq-file whq-file--video"><video controls playsinline preload="metadata" src="' . esc_url( $url ) . '"></video><a href="' . esc_url( $url ) . '" class="whq-meta">' . esc_html( $file->original_name ) . ' · ' . esc_html( WHQ_Files::human_size( $file->size ) ) . '</a></div>';
 		} elseif ( WHQ_Files::is_image( $file ) ) {

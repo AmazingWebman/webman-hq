@@ -40,6 +40,11 @@ class WHQ_Files {
 		);
 	}
 
+	/** Full path of a stored (non-link) file. */
+	public static function path( $file ) {
+		return $file && $file->stored_name ? self::dir() . '/' . basename( $file->stored_name ) : '';
+	}
+
 	public static function dir() {
 		$uploads = wp_upload_dir( null, false );
 		return trailingslashit( $uploads['basedir'] ) . 'webman-hq-private';
@@ -128,6 +133,7 @@ class WHQ_Files {
 				'created_at'    => WHQ_DB::now(),
 			) );
 			$result['saved'][] = (int) $wpdb->insert_id;
+			WHQ_Transcribe::after_save( (int) $wpdb->insert_id );
 		}
 		return $result;
 	}
@@ -185,7 +191,9 @@ class WHQ_Files {
 			'is_internal'   => $internal ? 1 : 0,
 			'created_at'    => WHQ_DB::now(),
 		) );
-		return (int) $wpdb->insert_id;
+		$id = (int) $wpdb->insert_id;
+		WHQ_Transcribe::after_save( $id );
+		return $id;
 	}
 
 	public static function get( $id ) {
@@ -261,6 +269,7 @@ class WHQ_Files {
 				'created_at'    => WHQ_DB::now(),
 			) );
 			$result['saved'][] = (int) $wpdb->insert_id;
+			WHQ_Transcribe::after_save( (int) $wpdb->insert_id );
 		}
 		return $result;
 	}
