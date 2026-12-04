@@ -67,3 +67,13 @@
 		reply.scrollIntoView( { block: 'end' } );
 	}
 } )();
+
+// "Needs changes": open the note box and put the cursor in it.
+document.querySelectorAll( '.whq-checkitem__changes' ).forEach( function ( d ) {
+	d.addEventListener( 'toggle', function () {
+		if ( d.open ) {
+			var t = d.closest( '.whq-checkitem' ).querySelector( '.whq-checkitem__noteform textarea' );
+			if ( t ) { t.focus(); }
+		}
+	} );
+} );

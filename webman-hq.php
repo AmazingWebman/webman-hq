@@ -3,7 +3,7 @@
  * Plugin Name:       Webman HQ
  * Plugin URI:        https://theamazingwebman.com
  * Description:       Client portal for The Amazing Webman: client logins, work requests, messages and project tracking.
- * Version:           0.5.1
+ * Version:           0.5.2
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            The Amazing Webman
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WHQ_VERSION', '0.5.1' );
+define( 'WHQ_VERSION', '0.5.2' );
 define( 'WHQ_DB_VERSION', '5' );
 define( 'WHQ_FILE', __FILE__ );
 define( 'WHQ_DIR', plugin_dir_path( __FILE__ ) );

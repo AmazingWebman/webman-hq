@@ -192,17 +192,17 @@ $whq_files_html = function ( $list ) {
 								<?php endif; ?>
 								<details class="whq-checkitem__changes">
 									<summary class="whq-btn whq-btn--outline whq-btn--sm"><?php echo 'changes' === $it->status ? esc_html__( 'Edit note', 'webman-hq' ) : esc_html__( 'Needs changes', 'webman-hq' ); ?><span class="whq-sr">: <?php echo esc_html( $it->title ); ?></span></summary>
-									<form method="post" action="<?php echo esc_url( $self ); ?>" class="whq-stack-sm">
-										<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
-										<input type="hidden" name="whq_action" value="check_item">
-										<input type="hidden" name="item" value="<?php echo (int) $it->id; ?>">
-										<input type="hidden" name="verdict" value="changes">
-										<label class="whq-sr" for="whq-note-<?php echo (int) $it->id; ?>"><?php esc_html_e( 'What needs changing?', 'webman-hq' ); ?></label>
-										<textarea class="whq-input" id="whq-note-<?php echo (int) $it->id; ?>" name="comment" rows="3" required placeholder="<?php esc_attr_e( 'What needs changing on this page?', 'webman-hq' ); ?>"><?php echo esc_textarea( (string) $it->comment ); ?></textarea>
-										<button class="whq-btn whq-btn--primary whq-btn--sm" type="submit"><?php esc_html_e( 'Save note', 'webman-hq' ); ?></button>
-									</form>
 								</details>
 							</div>
+							<form method="post" action="<?php echo esc_url( $self ); ?>" class="whq-stack-sm whq-checkitem__noteform">
+								<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
+								<input type="hidden" name="whq_action" value="check_item">
+								<input type="hidden" name="item" value="<?php echo (int) $it->id; ?>">
+								<input type="hidden" name="verdict" value="changes">
+								<label class="whq-sr" for="whq-note-<?php echo (int) $it->id; ?>"><?php esc_html_e( 'What needs changing?', 'webman-hq' ); ?></label>
+								<textarea class="whq-input" id="whq-note-<?php echo (int) $it->id; ?>" name="comment" rows="3" required placeholder="<?php esc_attr_e( 'What needs changing on this page?', 'webman-hq' ); ?>"><?php echo esc_textarea( (string) $it->comment ); ?></textarea>
+								<button class="whq-btn whq-btn--primary whq-btn--sm" type="submit"><?php esc_html_e( 'Save note', 'webman-hq' ); ?></button>
+							</form>
 						</li>
 					<?php endforeach; ?>
 				</ol>
