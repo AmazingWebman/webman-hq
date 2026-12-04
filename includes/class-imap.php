@@ -58,16 +58,48 @@ class WHQ_Imap {
 
 	/** Open the inbox. Returns array( uidvalidity, uidnext ) or false. */
 	public function select_inbox() {
-		$res = $this->cmd( 'SELECT INBOX' );
+		return $this->select( 'INBOX' );
+	}
+
+	/** The Sent folder's name, or '' if there isn't one. */
+	public function sent_folder() {
+		$res     = $this->cmd( 'LIST "" "*"' );
+		$folders = array();
+		foreach ( $res['lines'] as $line ) {
+			if ( ! preg_match( '/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (.+)$/i', $line, $m ) ) {
+				continue;
+			}
+			$name = trim( $m[2] );
+			if ( '"' === $name[0] ) {
+				$name = stripslashes( substr( $name, 1, -1 ) );
+			}
+			if ( false !== stripos( $m[1], '\\Sent' ) ) {
+				return $name;
+			}
+			$folders[] = $name;
+		}
+		foreach ( array( 'INBOX.Sent', 'Sent', 'INBOX/Sent', 'Sent Items', 'INBOX.Sent Items', 'Sent Messages', 'INBOX.Sent Messages' ) as $guess ) {
+			foreach ( $folders as $f ) {
+				if ( 0 === strcasecmp( $f, $guess ) ) {
+					return $f;
+				}
+			}
+		}
+		return '';
+	}
+
+	/** Open a folder. Returns array( uidvalidity, uidnext ) or false. */
+	public function select( $folder ) {
+		$res = $this->cmd( 'SELECT ' . $this->quote( $folder ) );
 		if ( ! $this->ok( $res ) ) {
-			$this->error = 'Could not open the inbox.';
+			$this->error = 'Could not open the folder ' . $folder . '.';
 			return false;
 		}
 		$text = implode( "\n", $res['lines'] );
 		$v    = preg_match( '/UIDVALIDITY (\d+)/', $text, $m ) ? (int) $m[1] : 0;
 		$next = preg_match( '/UIDNEXT (\d+)/', $text, $m ) ? (int) $m[1] : 0;
 		if ( ! $next ) {
-			$st   = $this->cmd( 'STATUS INBOX (UIDNEXT)' );
+			$st   = $this->cmd( 'STATUS ' . $this->quote( $folder ) . ' (UIDNEXT)' );
 			$next = preg_match( '/UIDNEXT (\d+)/', implode( "\n", $st['lines'] ), $m ) ? (int) $m[1] : 0;
 		}
 		return array( $v, $next );

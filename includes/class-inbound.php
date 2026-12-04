@@ -81,6 +81,9 @@ class WHQ_Inbound {
 			'last_error'  => '',
 			'handled'     => 0,
 			'seen_ids'    => array(),
+			'sent_folder' => '',
+			'sent_validity' => 0,
+			'sent_last'   => 0,
 		) );
 	}
 
@@ -205,11 +208,91 @@ class WHQ_Inbound {
 				$state['last_error'] = '';
 			}
 		}
+		$done += self::run_sent( $imap, $state );
 		$imap->logout();
 		self::save_state( $state );
 		delete_transient( 'whq_inbound_lock' );
 		/* translators: %d number of emails */
 		return sprintf( _n( 'Checked: %d new email.', 'Checked: %d new emails.', $done, 'webman-hq' ), $done );
+	}
+
+	/**
+	 * Replies you send from the HQ mailbox itself (webmail, phone) only land in
+	 * its Sent folder. Log those on the request too, without emailing the client again.
+	 */
+	private static function run_sent( WHQ_Imap $imap, array &$state ) {
+		$folder = $state['sent_folder'] ? $state['sent_folder'] : $imap->sent_folder();
+		if ( ! $folder ) {
+			return 0;
+		}
+		$box = $imap->select( $folder );
+		if ( ! $box ) {
+			$state['sent_folder'] = '';
+			return 0;
+		}
+		list( $validity, $uidnext ) = $box;
+		if ( $state['sent_folder'] !== $folder || (int) $state['sent_validity'] !== (int) $validity ) {
+			$state['sent_folder']   = $folder;
+			$state['sent_validity'] = $validity;
+			$state['sent_last']     = max( 0, $uidnext - 1 );
+			self::save_state( $state );
+			return 0;
+		}
+		$done = 0;
+		foreach ( array_slice( $imap->uids_after( (int) $state['sent_last'] ), 0, self::PER_RUN ) as $uid ) {
+			if ( $imap->size( $uid ) <= self::MAX_MB * MB_IN_BYTES ) {
+				$raw = $imap->fetch( $uid );
+				if ( false === $raw ) {
+					break;
+				}
+				self::handle_sent( WHQ_Mime::parse( $raw ) );
+			}
+			$state['sent_last'] = $uid;
+			++$done;
+			self::save_state( $state );
+		}
+		return $done;
+	}
+
+	/** @return string What happened. */
+	public static function handle_sent( array $mail ) {
+		if ( $mail['from'] !== self::address() ) {
+			return 'not_ours';
+		}
+		$req = WHQ_DB::get_request( self::find_request_id( $mail ) );
+		if ( ! $req ) {
+			return 'unmatched';
+		}
+		$text = '' !== trim( $mail['text'] ) ? $mail['text'] : WHQ_Mime::html_to_text( $mail['html'] );
+		$body = self::clean_body( $text, (bool) preg_match( '/^\s*(fwd?|fw)\s*:/i', $mail['subject'] ) );
+		$atts = self::useful_attachments( $mail['attachments'] );
+		if ( '' === $body && ! $atts ) {
+			return 'empty';
+		}
+		$admin_id = self::first_admin_id();
+		$msg_id   = WHQ_DB::add_message( $req->id, $admin_id, 'admin', $body, false, 'email' );
+		$files    = WHQ_Files::attach( array( 'attachments' => $atts ), $req->client_id, $req->id, $msg_id, $admin_id );
+		WHQ_Files::add_links( self::share_links( $body ), $req->client_id, $req->id, $msg_id );
+		WHQ_DB::update_request( $req->id, array( 'last_actor' => 'admin' ) );
+		/* translators: %s request title */
+		WHQ_DB::log( $req->client_id, $req->id, 'admin_reply', sprintf( __( 'New reply on: %s', 'webman-hq' ), $req->title ) );
+		self::remember( $mail['message_id'], $req->id );
+		self::note_skipped( $req->id, $files );
+		return 'logged';
+	}
+
+	/* ---------- Email IDs -> requests (so replies without [HQ-n] still match) ---------- */
+
+	const MAP = 'whq_inbound_map';
+
+	public static function remember( $message_id, $request_id ) {
+		$message_id = trim( (string) $message_id, " <>\t" );
+		if ( '' === $message_id || ! $request_id ) {
+			return;
+		}
+		$map                = (array) get_option( self::MAP, array() );
+		$map[ $message_id ] = (int) $request_id;
+		update_option( self::MAP, array_slice( $map, -2000, null, true ), false );
 	}
 
 	/* ---------- Filing one email ---------- */
@@ -253,6 +336,7 @@ class WHQ_Inbound {
 			}
 			$admin_id = ( $user && user_can( $user, WHQ_Admin::CAP ) ) ? $user->ID : self::first_admin_id();
 			$r = WHQ_Requests::admin_reply( $req, $admin_id, $body, false, '', $links, array( 'attachments' => $atts, 'channel' => 'email' ) );
+			self::remember( $mail['message_id'], $req->id );
 			self::note_skipped( $req->id, $r );
 			return 'admin_reply';
 		}
@@ -269,6 +353,7 @@ class WHQ_Inbound {
 				return 'empty';
 			}
 			$r = WHQ_Requests::client_reply( $req, $user->ID, $body, $links, array( 'attachments' => $atts, 'channel' => 'email' ) );
+			self::remember( $mail['message_id'], $req->id );
 			self::note_skipped( $req->id, $r );
 			return 'client_reply';
 		}
@@ -288,6 +373,7 @@ class WHQ_Inbound {
 		if ( is_wp_error( $result ) ) {
 			return 'error';
 		}
+		self::remember( $mail['message_id'], $result['id'] );
 		self::note_skipped( $result['id'], $result );
 		return 'new_request';
 	}
@@ -339,6 +425,14 @@ class WHQ_Inbound {
 		}
 		if ( preg_match( '/<whq-(?:thread-)?(\d+)[-@]/i', $mail['refs'], $m ) ) {
 			return (int) $m[1];
+		}
+		if ( preg_match_all( '/<([^<>\s]+)>/', $mail['refs'], $m ) ) {
+			$map = (array) get_option( self::MAP, array() );
+			foreach ( array_reverse( $m[1] ) as $id ) {
+				if ( isset( $map[ $id ] ) ) {
+					return (int) $map[ $id ];
+				}
+			}
 		}
 		return 0;
 	}
