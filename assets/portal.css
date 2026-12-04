@@ -336,3 +336,6 @@ textarea.whq-input { resize: vertical; }
 .whq-checkitem__changes[open] > summary { margin-bottom: 8px; }
 .whq-checklist__footer { border-top: 1px solid var(--whq-line); padding-top: 14px; }
 .whq-checklist__footer .whq-btn { width: 100%; }
+
+.whq-checklist--inthread { scroll-margin-top: 80px; }
+@media (min-width: 1000px) { .whq-checklist--inthread .whq-checklist__footer .whq-btn { width: auto; } }

@@ -245,6 +245,31 @@ class WHQ_Admin {
 						<?php endforeach; ?>
 					</div>
 
+					<?php $whq_items = WHQ_Checks::get( $req->id ); ?>
+					<?php if ( count( $whq_items ) > 1 || ( $whq_items && 'ok' !== $whq_items[0]->status && 'pending' !== $whq_items[0]->status ) ) : ?>
+						<?php $whq_c = WHQ_Checks::counts( $whq_items ); ?>
+						<div class="whq-box whq-checks-admin">
+							<h2><?php esc_html_e( 'Pages to check', 'webman-hq' ); ?></h2>
+							<p><?php
+								/* translators: 1: approved, 2: need changes, 3: to check */
+								printf( esc_html__( '%1$d look good · %2$d need changes · %3$d to check', 'webman-hq' ), (int) $whq_c['ok'], (int) $whq_c['changes'], (int) $whq_c['pending'] );
+							?></p>
+							<?php foreach ( WHQ_Checks::grouped( $whq_items ) as $grp => $its ) : ?>
+								<?php if ( '' !== $grp ) : ?><h3><?php echo esc_html( $grp ); ?></h3><?php endif; ?>
+								<ul>
+									<?php foreach ( $its as $it ) : ?>
+										<li class="whq-check--<?php echo esc_attr( $it->status ); ?>">
+											<span class="whq-check__mark" aria-hidden="true"><?php echo 'ok' === $it->status ? '✓' : ( 'changes' === $it->status ? '!' : '○' ); ?></span>
+											<a href="<?php echo esc_url( $it->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $it->title ); ?></a>
+											<span class="screen-reader-text"><?php echo esc_html( 'ok' === $it->status ? __( 'looks good', 'webman-hq' ) : ( 'changes' === $it->status ? __( 'needs changes', 'webman-hq' ) : __( 'to check', 'webman-hq' ) ) ); ?></span>
+											<?php if ( 'changes' === $it->status && $it->comment ) : ?><div class="whq-check__note"><?php echo esc_html( $it->comment ); ?></div><?php endif; ?>
+										</li>
+									<?php endforeach; ?>
+								</ul>
+							<?php endforeach; ?>
+							<p class="description"><?php esc_html_e( 'After fixing, set the status to Ready to check again: pages that need changes go back to the client, approved ones stay approved.', 'webman-hq' ); ?></p>
+						</div>
+					<?php endif; ?>
 					<div class="whq-box">
 						<h2><?php esc_html_e( 'Reply', 'webman-hq' ); ?></h2>
 						<?php self::form_open( 'reply', 'enctype="multipart/form-data"' ); ?>
@@ -314,31 +339,6 @@ class WHQ_Admin {
 				</div>
 
 				<div class="whq-col-side">
-					<?php $whq_items = WHQ_Checks::get( $req->id ); ?>
-					<?php if ( count( $whq_items ) > 1 || ( $whq_items && 'ok' !== $whq_items[0]->status && 'pending' !== $whq_items[0]->status ) ) : ?>
-						<?php $whq_c = WHQ_Checks::counts( $whq_items ); ?>
-						<div class="whq-box whq-checks-admin">
-							<h2><?php esc_html_e( 'Pages to check', 'webman-hq' ); ?></h2>
-							<p><?php
-								/* translators: 1: approved, 2: need changes, 3: to check */
-								printf( esc_html__( '%1$d look good · %2$d need changes · %3$d to check', 'webman-hq' ), (int) $whq_c['ok'], (int) $whq_c['changes'], (int) $whq_c['pending'] );
-							?></p>
-							<?php foreach ( WHQ_Checks::grouped( $whq_items ) as $grp => $its ) : ?>
-								<?php if ( '' !== $grp ) : ?><h3><?php echo esc_html( $grp ); ?></h3><?php endif; ?>
-								<ul>
-									<?php foreach ( $its as $it ) : ?>
-										<li class="whq-check--<?php echo esc_attr( $it->status ); ?>">
-											<span class="whq-check__mark" aria-hidden="true"><?php echo 'ok' === $it->status ? '✓' : ( 'changes' === $it->status ? '!' : '○' ); ?></span>
-											<a href="<?php echo esc_url( $it->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $it->title ); ?></a>
-											<span class="screen-reader-text"><?php echo esc_html( 'ok' === $it->status ? __( 'looks good', 'webman-hq' ) : ( 'changes' === $it->status ? __( 'needs changes', 'webman-hq' ) : __( 'to check', 'webman-hq' ) ) ); ?></span>
-											<?php if ( 'changes' === $it->status && $it->comment ) : ?><div class="whq-check__note"><?php echo esc_html( $it->comment ); ?></div><?php endif; ?>
-										</li>
-									<?php endforeach; ?>
-								</ul>
-							<?php endforeach; ?>
-							<p class="description"><?php esc_html_e( 'After fixing, set the status to Ready to check again: pages that need changes go back to the client, approved ones stay approved.', 'webman-hq' ); ?></p>
-						</div>
-					<?php endif; ?>
 					<div class="whq-box">
 						<h2><?php esc_html_e( 'Details', 'webman-hq' ); ?></h2>
 						<dl class="whq-dl">
