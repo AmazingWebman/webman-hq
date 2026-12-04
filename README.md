@@ -90,3 +90,7 @@ How emails are matched: HQ's emails carry a reference like [HQ-42] in the subjec
 - Emails their provider marks as faked (DMARC/SPF fail) are not added; you're told.
 - Emails you send from the HQ mailbox are only shown to the client if they were sent to that client's contacts and no other client. Otherwise they're kept as a private note.
 - The admin reply box shows exactly who the reply will be emailed to.
+
+## Pages to check (0.5.0)
+
+When you set a request to "Ready to check", paste one link or a whole list in "Pages to check" (headings like "Blogs" on their own line group the pages; "Title - URL" sets a title, otherwise it's made from the link). The client gets the list by email and signs off each page in HQ: "Looks good" or "Needs changes" with a note. When every page is checked: all good closes the request; any changes come to you in one message and the request goes back to In progress. Clients can also "Send my notes so far" or mark the rest as good. Send Ready again after fixing: approved pages stay approved.

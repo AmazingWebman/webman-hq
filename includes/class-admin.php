@@ -268,14 +268,28 @@ class WHQ_Admin {
 								<label><input type="checkbox" name="internal" value="1"> <?php esc_html_e( 'Private note (client won\'t see it)', 'webman-hq' ); ?></label>
 							</p>
 							<?php
-							$whq_site  = $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null;
-							$whq_check = $req->check_url ? $req->check_url : ( $whq_site ? $whq_site->url : '' );
+							$whq_site   = $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null;
+							$whq_checks = WHQ_Checks::get( $req->id );
+							if ( $whq_checks ) {
+								$whq_lines = array();
+								$whq_grp   = null;
+								foreach ( $whq_checks as $it ) {
+									if ( $it->grp !== $whq_grp && '' !== $it->grp ) {
+										$whq_lines[] = ( $whq_lines ? "\n" : '' ) . $it->grp;
+									}
+									$whq_grp     = $it->grp;
+									$whq_lines[] = ( WHQ_Checks::title_from_url( $it->url ) === $it->title ? '' : $it->title . ' - ' ) . $it->url;
+								}
+								$whq_check = implode( "\n", $whq_lines );
+							} else {
+								$whq_check = $req->check_url ? $req->check_url : ( $whq_site ? $whq_site->url : '' );
+							}
 							?>
-							<p class="whq-checkurl" data-whq-checkurl hidden>
-								<label><strong><?php esc_html_e( 'Link to check', 'webman-hq' ); ?></strong><br>
-								<input type="text" inputmode="url" autocomplete="off" name="check_url" class="large-text" value="<?php echo esc_attr( $whq_check ); ?>" placeholder="https://staging.example.com/new-page"></label>
-								<span class="description"><?php esc_html_e( 'The page with the finished work: the live page or a staging link. The client\'s "Take a look" button opens this. If the staging site needs a password, put it in your message.', 'webman-hq' ); ?></span>
-							</p>
+							<div class="whq-checkurl" data-whq-checkurl hidden>
+								<p><label for="whq-check-list"><strong><?php esc_html_e( 'Pages to check', 'webman-hq' ); ?></strong></label><br>
+								<textarea id="whq-check-list" name="check_list" rows="5" class="large-text code" placeholder="https://staging.example.com/new-page"><?php echo esc_textarea( $whq_check ); ?></textarea>
+								<span class="description"><?php esc_html_e( 'One link per line: the live page or a staging link. For several pages, paste your list, with headings like "Blogs" or "Case studies" on their own line. The client signs off each page. Pages they already approved stay approved when you send it again. If the staging site needs a password, put it in your message.', 'webman-hq' ); ?></span></p>
+							</div>
 							<script>
 							( function () {
 								var sel = document.querySelector( 'select[name="status"]' ), box = document.querySelector( '[data-whq-checkurl]' );
@@ -300,6 +314,31 @@ class WHQ_Admin {
 				</div>
 
 				<div class="whq-col-side">
+					<?php $whq_items = WHQ_Checks::get( $req->id ); ?>
+					<?php if ( count( $whq_items ) > 1 || ( $whq_items && 'ok' !== $whq_items[0]->status && 'pending' !== $whq_items[0]->status ) ) : ?>
+						<?php $whq_c = WHQ_Checks::counts( $whq_items ); ?>
+						<div class="whq-box whq-checks-admin">
+							<h2><?php esc_html_e( 'Pages to check', 'webman-hq' ); ?></h2>
+							<p><?php
+								/* translators: 1: approved, 2: need changes, 3: to check */
+								printf( esc_html__( '%1$d look good · %2$d need changes · %3$d to check', 'webman-hq' ), (int) $whq_c['ok'], (int) $whq_c['changes'], (int) $whq_c['pending'] );
+							?></p>
+							<?php foreach ( WHQ_Checks::grouped( $whq_items ) as $grp => $its ) : ?>
+								<?php if ( '' !== $grp ) : ?><h3><?php echo esc_html( $grp ); ?></h3><?php endif; ?>
+								<ul>
+									<?php foreach ( $its as $it ) : ?>
+										<li class="whq-check--<?php echo esc_attr( $it->status ); ?>">
+											<span class="whq-check__mark" aria-hidden="true"><?php echo 'ok' === $it->status ? '✓' : ( 'changes' === $it->status ? '!' : '○' ); ?></span>
+											<a href="<?php echo esc_url( $it->url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $it->title ); ?></a>
+											<span class="screen-reader-text"><?php echo esc_html( 'ok' === $it->status ? __( 'looks good', 'webman-hq' ) : ( 'changes' === $it->status ? __( 'needs changes', 'webman-hq' ) : __( 'to check', 'webman-hq' ) ) ); ?></span>
+											<?php if ( 'changes' === $it->status && $it->comment ) : ?><div class="whq-check__note"><?php echo esc_html( $it->comment ); ?></div><?php endif; ?>
+										</li>
+									<?php endforeach; ?>
+								</ul>
+							<?php endforeach; ?>
+							<p class="description"><?php esc_html_e( 'After fixing, set the status to Ready to check again: pages that need changes go back to the client, approved ones stay approved.', 'webman-hq' ); ?></p>
+						</div>
+					<?php endif; ?>
 					<div class="whq-box">
 						<h2><?php esc_html_e( 'Details', 'webman-hq' ); ?></h2>
 						<dl class="whq-dl">
@@ -639,10 +678,10 @@ class WHQ_Admin {
 			! empty( $_POST['internal'] ), // phpcs:ignore WordPress.Security.NonceVerification
 			sanitize_key( self::p( 'status' ) ),
 			sanitize_textarea_field( self::p( 'links' ) ),
-			array( 'check_url' => self::p( 'check_url' ) )
+			'ready' === self::p( 'status' ) ? array( 'check_list' => self::p( 'check_list' ) ) : array()
 		);
-		if ( 'ready' === self::p( 'status' ) && '' !== trim( self::p( 'check_url' ) ) && ! whq_clean_url( self::p( 'check_url' ) ) ) {
-			WHQ_Portal::flash( 'error', __( 'That link to check doesn\'t look like a web address, so it wasn\'t included.', 'webman-hq' ) );
+		if ( 'ready' === self::p( 'status' ) && '' !== trim( self::p( 'check_list' ) ) && ! WHQ_Checks::parse( self::p( 'check_list' ) ) ) {
+			WHQ_Portal::flash( 'error', __( 'Those pages to check don\'t contain a web address, so no links were included.', 'webman-hq' ) );
 		}
 		WHQ_Portal::flash( 'success', __( 'Saved.', 'webman-hq' ) );
 		foreach ( $result['file_errors'] as $err ) {

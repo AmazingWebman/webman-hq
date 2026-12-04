@@ -313,3 +313,26 @@ textarea.whq-input { resize: vertical; }
 /* Ready to check: link to the finished work. */
 .whq-checklink { gap: 8px; }
 .whq-checklink__url { margin-top: -4px; overflow-wrap: anywhere; }
+
+/* Pages to check (several pages signed off one by one). */
+.whq-progress { height: 8px; background: #E5E7EB; border-radius: 99px; overflow: hidden; }
+.whq-progress span { display: block; height: 100%; background: var(--whq-ink); border-radius: 99px; }
+.whq-checklist__group { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--whq-muted); margin: 8px 0 0; }
+.whq-checklist__items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.whq-checkitem { border: 1px solid var(--whq-line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; scroll-margin-top: 80px; }
+.whq-checkitem--ok { background: #F0FDF4; border-color: #BBF7D0; }
+.whq-checkitem--changes { background: #FFFBEB; border-color: #FCD34D; }
+.whq-checkitem__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.whq-checkitem__link { font-size: 15px; font-weight: 600; line-height: 1.35; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.whq-checkitem__link svg { vertical-align: -1px; }
+.whq-checkitem__note { font-size: 14px; color: #92400E; white-space: pre-wrap; margin: 0; }
+.whq-checkitem__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.whq-checkitem__actions > form { margin: 0; }
+.whq-checkitem__changes { flex: 1 1 100%; }
+.whq-checkitem__changes > summary { list-style: none; display: inline-flex; }
+.whq-checkitem__changes > summary::-webkit-details-marker { display: none; }
+.whq-checkitem__actions:has(> form) .whq-checkitem__changes { flex: 0 1 auto; }
+.whq-checkitem__changes[open] { flex: 1 1 100%; }
+.whq-checkitem__changes[open] > summary { margin-bottom: 8px; }
+.whq-checklist__footer { border-top: 1px solid var(--whq-line); padding-top: 14px; }
+.whq-checklist__footer .whq-btn { width: 100%; }

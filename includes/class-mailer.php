@@ -138,7 +138,31 @@ class WHQ_Mailer {
 			$subject = __( 'Ready for you to check', 'webman-hq' );
 			/* translators: %s request title */
 			$body    = self::p( sprintf( __( 'We\'ve finished "%s".', 'webman-hq' ), $req->title ) );
-			if ( $req->check_url ) {
+			$checks = WHQ_Checks::get( $req->id );
+			if ( count( $checks ) > 1 ) {
+				$todo  = array_filter( $checks, function ( $it ) {
+					return 'ok' !== $it->status;
+				} );
+				$body .= self::p( sprintf(
+					/* translators: %d number of pages */
+					_n( 'There\'s %d page for you to check:', 'There are %d pages for you to check:', count( $todo ), 'webman-hq' ),
+					count( $todo )
+				) );
+				$list = '';
+				foreach ( WHQ_Checks::grouped( $todo ) as $grp => $its ) {
+					if ( '' !== $grp ) {
+						$list .= '<p style="margin:12px 0 4px;font-weight:700">' . esc_html( $grp ) . '</p>';
+					}
+					$list .= '<ul style="margin:0 0 8px;padding-left:20px">';
+					foreach ( $its as $it ) {
+						$list .= '<li style="margin:0 0 4px"><a href="' . esc_url( $it->url ) . '" style="color:#111827">' . esc_html( $it->title ) . '</a></li>';
+					}
+					$list .= '</ul>';
+				}
+				$body  .= '<div style="margin:0 0 16px">' . $list . '</div>';
+				$body  .= self::p( __( 'Open each page, then tap "Looks good" or "Needs changes" next to it in HQ. You can do a few at a time.', 'webman-hq' ) );
+				$button = __( 'Check and sign off', 'webman-hq' );
+			} elseif ( $req->check_url ) {
 				$body      .= self::p( __( 'Tap the button to see it. When you\'ve had a look, let us know if it\'s all good or what to change.', 'webman-hq' ) );
 				$button     = __( 'Take a look', 'webman-hq' );
 				$button_url = $req->check_url;

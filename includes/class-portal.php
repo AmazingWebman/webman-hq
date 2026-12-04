@@ -369,6 +369,29 @@ class WHQ_Portal {
 				if ( ! is_wp_error( $result ) ) {
 					self::flash( 'success', __( 'Thanks, quote approved. We\'ll get started.', 'webman-hq' ) );
 				}
+			} elseif ( self::is_post( 'check_item' ) || self::is_post( 'check_all_ok' ) || self::is_post( 'check_send' ) ) {
+				if ( self::is_post( 'check_item' ) ) {
+					$item_id = absint( self::post( 'item' ) );
+					$result  = WHQ_Checks::client_mark( $req, $uid, $item_id, sanitize_key( self::post( 'verdict' ) ), self::post( 'comment' ) );
+					$self   .= '#check-' . $item_id;
+				} elseif ( self::is_post( 'check_all_ok' ) ) {
+					$result = WHQ_Checks::client_all_ok( $req, $uid );
+				} else {
+					$result = 'ready' === $req->status ? WHQ_Checks::maybe_finish( $req, $uid, true ) : new WP_Error( 'not_ready', __( 'This request isn\'t waiting for you to check it any more.', 'webman-hq' ) );
+				}
+				if ( ! is_wp_error( $result ) ) {
+					$messages = array(
+						'saved'           => __( 'Saved.', 'webman-hq' ),
+						'done'            => __( 'Everything looks good, so we\'ve marked it as done. Thanks!', 'webman-hq' ),
+						'feedback_sent'   => __( 'Thanks, we\'ve got your notes and we\'re on it.', 'webman-hq' ),
+						'nothing_to_send' => __( 'No changes noted yet, so there\'s nothing to send.', 'webman-hq' ),
+					);
+					self::flash( 'nothing_to_send' === $result['result'] ? 'info' : 'success', $messages[ $result['result'] ] ?? __( 'Saved.', 'webman-hq' ) );
+					if ( $result['finished'] ) {
+						$self = self::url( 'requests/' . $req->id );
+					}
+					$result = null;
+				}
 			} elseif ( self::is_post( 'close' ) ) {
 				$result = WHQ_Requests::client_close( $req, $uid );
 				if ( ! is_wp_error( $result ) ) {
@@ -393,6 +416,7 @@ class WHQ_Portal {
 			'site'     => $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null,
 			'messages' => WHQ_DB::get_messages( $req->id ),
 			'files'    => WHQ_Files::for_request( $req->id ),
+			'checks'   => WHQ_Checks::get( $req->id ),
 			'self'     => $self,
 		) );
 	}

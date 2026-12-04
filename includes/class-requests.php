@@ -121,6 +121,8 @@ class WHQ_Requests {
 			'closed_at'  => WHQ_DB::now(),
 			'last_actor' => 'client',
 		) );
+		global $wpdb;
+		$wpdb->update( WHQ_DB::table( 'checks' ), array( 'status' => 'ok', 'updated_at' => WHQ_DB::now() ), array( 'request_id' => (int) $req->id, 'status' => 'pending' ) );
 		WHQ_DB::add_message( $req->id, $user_id, 'system', __( 'Marked as done.', 'webman-hq' ) );
 		/* translators: %s request title */
 		WHQ_DB::log( $req->client_id, $req->id, 'closed', sprintf( __( 'Done: %s', 'webman-hq' ), $req->title ) );
@@ -137,7 +139,7 @@ class WHQ_Requests {
 		$body     = trim( (string) $body );
 		$links    = trim( (string) $links );
 		$statuses = whq_statuses();
-		$changed  = $new_status && isset( $statuses[ $new_status ] ) && $new_status !== $req->status;
+		$changed  = $new_status && isset( $statuses[ $new_status ] ) && ( $new_status !== $req->status || ( 'ready' === $new_status && isset( $extra['check_list'] ) ) );
 		$has_files = ! empty( $extra['attachments'] ) || ! empty( $_FILES['whq_files']['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by caller.
 
 		$msg_id = 0;
@@ -153,8 +155,10 @@ class WHQ_Requests {
 		if ( $msg_id && ! $internal ) {
 			$fields['last_actor'] = 'admin';
 		}
-		if ( 'ready' === $new_status && isset( $extra['check_url'] ) ) {
-			$fields['check_url'] = whq_clean_url( $extra['check_url'] );
+		if ( 'ready' === $new_status && isset( $extra['check_list'] ) ) {
+			$items = WHQ_Checks::parse( $extra['check_list'] );
+			WHQ_Checks::set_list( $req->id, $items );
+			$fields['check_url'] = 1 === count( $items ) ? $items[0]['url'] : '';
 		}
 		if ( $changed ) {
 			$fields['status']    = $new_status;

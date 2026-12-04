@@ -132,6 +132,20 @@ class WHQ_Install {
 			KEY client_id (client_id)
 		) $c;" );
 
+		dbDelta( "CREATE TABLE {$p}checks (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			request_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			sort int(11) NOT NULL DEFAULT 0,
+			grp varchar(100) NOT NULL DEFAULT '',
+			title varchar(190) NOT NULL DEFAULT '',
+			url varchar(500) NOT NULL DEFAULT '',
+			status varchar(10) NOT NULL DEFAULT 'pending',
+			comment text NULL,
+			updated_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+			PRIMARY KEY  (id),
+			KEY request_id (request_id)
+		) $c;" );
+
 		dbDelta( "CREATE TABLE {$p}tokens (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
