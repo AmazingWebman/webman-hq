@@ -55,24 +55,28 @@ class WHQ_Requests {
 		}
 
 		$files = WHQ_Files::handle_uploads( 'whq_files', $client_id, $id );
+		$links = WHQ_Files::add_links( $input['links'] ?? '', $client_id, $id );
 		$req   = WHQ_DB::get_request( $id );
 		/* translators: %s request title */
 		WHQ_DB::log( $client_id, $id, 'created', sprintf( __( 'You asked for: %s', 'webman-hq' ), $req->title ) );
 		WHQ_Mailer::request_received( $req, $user_id );
 		WHQ_Mailer::admin_new_request( $req );
 
-		return array( 'id' => $id, 'file_errors' => $files['errors'] );
+		return array( 'id' => $id, 'file_errors' => array_merge( $files['errors'], $links['errors'] ) );
 	}
 
 	/** Client adds a message to their request. */
-	public static function client_reply( $req, $user_id, $body ) {
-		$body = trim( (string) $body );
+	public static function client_reply( $req, $user_id, $body, $links = '' ) {
+		$body      = trim( (string) $body );
+		$links     = trim( (string) $links );
 		$has_files = ! empty( $_FILES['whq_files']['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by caller.
-		if ( '' === $body && ! $has_files ) {
-			return new WP_Error( 'empty', __( 'Please write a message or add a file.', 'webman-hq' ) );
+		if ( '' === $body && ! $has_files && '' === $links ) {
+			return new WP_Error( 'empty', __( 'Please write a message, add a file or share a link.', 'webman-hq' ) );
 		}
 		$msg_id = WHQ_DB::add_message( $req->id, $user_id, 'client', $body );
 		$files  = WHQ_Files::handle_uploads( 'whq_files', $req->client_id, $req->id, $msg_id );
+		$linked = WHQ_Files::add_links( $links, $req->client_id, $req->id, $msg_id );
+		$files['errors'] = array_merge( $files['errors'], $linked['errors'] );
 
 		$fields = array( 'last_actor' => 'client' );
 		// A client reply on a finished or "waiting on you" request puts it back with us.
@@ -83,7 +87,7 @@ class WHQ_Requests {
 		WHQ_DB::update_request( $req->id, $fields );
 		/* translators: %s request title */
 		WHQ_DB::log( $req->client_id, $req->id, 'client_reply', sprintf( __( 'You replied on: %s', 'webman-hq' ), $req->title ) );
-		WHQ_Mailer::admin_client_reply( WHQ_DB::get_request( $req->id ), $body );
+		WHQ_Mailer::admin_client_reply( WHQ_DB::get_request( $req->id ), $body, $msg_id );
 		return array( 'file_errors' => $files['errors'] );
 	}
 
@@ -127,18 +131,20 @@ class WHQ_Requests {
 	 *
 	 * @param string $new_status '' to keep the current status.
 	 */
-	public static function admin_reply( $req, $user_id, $body, $internal, $new_status ) {
+	public static function admin_reply( $req, $user_id, $body, $internal, $new_status, $links = '' ) {
 		$body     = trim( (string) $body );
+		$links    = trim( (string) $links );
 		$statuses = whq_statuses();
 		$changed  = $new_status && isset( $statuses[ $new_status ] ) && $new_status !== $req->status;
 		$has_files = ! empty( $_FILES['whq_files']['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by caller.
 
 		$msg_id = 0;
 		$errors = array();
-		if ( '' !== $body || $has_files ) {
+		if ( '' !== $body || $has_files || '' !== $links ) {
 			$msg_id = WHQ_DB::add_message( $req->id, $user_id, 'admin', $body, $internal );
 			$files  = WHQ_Files::handle_uploads( 'whq_files', $req->client_id, $req->id, $msg_id, $internal );
-			$errors = $files['errors'];
+			$linked = WHQ_Files::add_links( $links, $req->client_id, $req->id, $msg_id, $internal );
+			$errors = array_merge( $files['errors'], $linked['errors'] );
 		}
 
 		$fields = array();

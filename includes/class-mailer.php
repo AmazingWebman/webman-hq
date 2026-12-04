@@ -182,6 +182,26 @@ class WHQ_Mailer {
 		return $client ? $client->business_name : __( 'A client', 'webman-hq' );
 	}
 
+	/** Links the client shared, for emails to us (with a WeTransfer expiry warning). */
+	private static function links_block( $request_id, $message_id ) {
+		$grouped = WHQ_Files::for_request( $request_id );
+		$links   = array_filter( $grouped[ (int) $message_id ] ?? array(), array( 'WHQ_Files', 'is_link' ) );
+		if ( ! $links ) {
+			return '';
+		}
+		$html = '<p style="margin:0 0 8px"><strong>' . esc_html__( 'Shared links:', 'webman-hq' ) . '</strong></p><ul style="margin:0 0 16px;padding-left:20px">';
+		$wt   = false;
+		foreach ( $links as $link ) {
+			$html .= '<li><a href="' . esc_url( $link->link_url ) . '">' . esc_html( $link->original_name ) . '</a></li>';
+			$wt    = $wt || WHQ_Files::is_wetransfer( $link );
+		}
+		$html .= '</ul>';
+		if ( $wt ) {
+			$html .= '<p style="margin:0 0 16px;padding:10px 14px;background:#FEF3C7;color:#92400E;border-radius:8px">' . esc_html__( 'WeTransfer links expire after a few days. Download the files soon.', 'webman-hq' ) . '</p>';
+		}
+		return $html;
+	}
+
 	public static function admin_new_request( $req ) {
 		$urg   = whq_urgencies();
 		$body  = self::p( sprintf(
@@ -191,16 +211,20 @@ class WHQ_Mailer {
 			$urg[ $req->urgency ] ?? $req->urgency
 		) );
 		$body .= self::quote_block( $req->description );
+		$body .= self::links_block( $req->id, 0 );
 		$prefix = 'urgent' === $req->urgency ? '[URGENT] ' : '';
 		/* translators: 1: client, 2: title */
 		self::send( self::admin_to(), $prefix . sprintf( __( 'New request from %1$s: %2$s', 'webman-hq' ), self::client_name( $req ), $req->title ), __( 'New request', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
 	}
 
-	public static function admin_client_reply( $req, $message ) {
+	public static function admin_client_reply( $req, $message, $message_id = 0 ) {
 		/* translators: 1: client, 2: title */
 		$body = self::p( sprintf( __( '%1$s replied on "%2$s":', 'webman-hq' ), self::client_name( $req ), $req->title ) );
 		if ( $message ) {
 			$body .= self::quote_block( $message );
+		}
+		if ( $message_id ) {
+			$body .= self::links_block( $req->id, $message_id );
 		}
 		/* translators: %s client */
 		self::send( self::admin_to(), sprintf( __( 'Reply from %s', 'webman-hq' ), self::client_name( $req ) ), __( 'New reply', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );

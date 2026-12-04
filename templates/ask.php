@@ -8,7 +8,7 @@
  * @var array  $settings
  */
 defined( 'ABSPATH' ) || exit;
-$whq_max = (int) $settings['max_upload_mb'];
+$whq_max = WHQ_Files::max_mb();
 ?>
 <div class="whq-page">
 	<div class="whq-pagehead">
@@ -55,14 +55,20 @@ $whq_max = (int) $settings['max_upload_mb'];
 		<div class="whq-field">
 			<span class="whq-label" id="whq-files-label"><?php esc_html_e( 'Add a screenshot or file', 'webman-hq' ); ?> <span class="whq-optional"><?php esc_html_e( '(optional)', 'webman-hq' ); ?></span></span>
 			<label class="whq-dropzone">
-				<input type="file" name="whq_files[]" multiple aria-labelledby="whq-files-label" data-whq-files>
+				<input type="file" name="whq_files[]" multiple aria-labelledby="whq-files-label" data-whq-files data-whq-max-bytes="<?php echo (int) WHQ_Files::max_bytes(); ?>">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
 				<span data-whq-files-text><?php esc_html_e( 'Choose files', 'webman-hq' ); ?></span>
 			</label>
 			<p class="whq-hint"><?php
 				/* translators: %d MB */
-				printf( esc_html__( 'Pictures, PDFs and documents up to %d MB each.', 'webman-hq' ), $whq_max ); // phpcs:ignore WordPress.Security.EscapeOutput
+				printf( esc_html__( 'Pictures, videos, PDFs and documents up to %d MB each.', 'webman-hq' ), $whq_max ); // phpcs:ignore WordPress.Security.EscapeOutput
 			?></p>
+		</div>
+
+		<div class="whq-field">
+			<label class="whq-label" for="whq-links"><?php esc_html_e( 'Big files? Share a link', 'webman-hq' ); ?> <span class="whq-optional"><?php esc_html_e( '(optional)', 'webman-hq' ); ?></span></label>
+			<input class="whq-input" id="whq-links" name="links" type="text" inputmode="url" autocomplete="off" value="<?php echo esc_attr( $old['links'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Paste a Google Drive, Dropbox or WeTransfer link', 'webman-hq' ); ?>">
+			<p class="whq-hint"><?php esc_html_e( 'For a Google Drive folder, set sharing to "Anyone with the link". WeTransfer links expire after a few days, so we\'ll grab the files straight away.', 'webman-hq' ); ?></p>
 		</div>
 
 		<fieldset class="whq-field">

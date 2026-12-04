@@ -197,7 +197,14 @@ class WHQ_Admin {
 			echo '<div class="whq-files">';
 			foreach ( $list as $f ) {
 				$url = WHQ_Files::url( $f );
-				if ( WHQ_Files::is_image( $f ) ) {
+				if ( WHQ_Files::is_link( $f ) ) {
+					echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" class="whq-file whq-file--link">&#128279; ' . esc_html( $f->original_name ) . '</a>';
+					if ( WHQ_Files::is_wetransfer( $f ) ) {
+						echo '<span class="whq-pill">' . esc_html__( 'Expires soon: download it', 'webman-hq' ) . '</span>';
+					}
+				} elseif ( WHQ_Files::is_video( $f ) ) {
+					echo '<span class="whq-file whq-file--video"><video controls preload="metadata" src="' . esc_url( $url ) . '"></video><a href="' . esc_url( $url ) . '">' . esc_html( $f->original_name ) . '</a> <span>(' . esc_html( WHQ_Files::human_size( $f->size ) ) . ')</span></span>';
+				} elseif ( WHQ_Files::is_image( $f ) ) {
 					echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener" class="whq-file whq-file--img"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $f->original_name ) . '"></a>';
 				} else {
 					echo '<a href="' . esc_url( $url ) . '" class="whq-file">' . esc_html( $f->original_name ) . ' <span>(' . esc_html( WHQ_Files::human_size( $f->size ) ) . ')</span></a>';
@@ -244,6 +251,7 @@ class WHQ_Admin {
 							<p><label class="screen-reader-text" for="whq-msg"><?php esc_html_e( 'Message', 'webman-hq' ); ?></label>
 							<textarea id="whq-msg" name="message" rows="6" class="large-text" placeholder="<?php esc_attr_e( 'Write to the client, or a private note…', 'webman-hq' ); ?>"></textarea></p>
 							<p><input type="file" name="whq_files[]" multiple></p>
+							<p><label><?php esc_html_e( 'Or share links (Google Drive, Dropbox, WeTransfer)', 'webman-hq' ); ?><br><input type="text" name="links" class="large-text" placeholder="https://"></label></p>
 							<p class="whq-inline">
 								<label><?php esc_html_e( 'Set status', 'webman-hq' ); ?>
 									<select name="status">
@@ -543,7 +551,7 @@ class WHQ_Admin {
 			'from_email'    => array( __( 'Emails come from (address)', 'webman-hq' ), 'email', __( 'Use an address on your own domain, set up in SiteGround, so emails don\'t land in spam.', 'webman-hq' ) ),
 			'support_email' => array( __( 'Client replies go to', 'webman-hq' ), 'email', '' ),
 			'portal_path'   => array( __( 'Portal path', 'webman-hq' ), 'text', __( 'Leave empty when HQ has its own site (hq.theamazingwebman.com). Set e.g. "hq" to run it at /hq on a shared site.', 'webman-hq' ) ),
-			'max_upload_mb' => array( __( 'Max upload size (MB)', 'webman-hq' ), 'number', '' ),
+			'max_upload_mb' => array( __( 'Max upload size (MB)', 'webman-hq' ), 'number', sprintf( /* translators: %d MB */ __( 'Your server currently allows up to %d MB per upload. Bigger files can be shared as a link.', 'webman-hq' ), (int) floor( wp_max_upload_size() / MB_IN_BYTES ) ) ),
 		);
 		?>
 		<div class="wrap whq-admin">
@@ -554,7 +562,7 @@ class WHQ_Admin {
 						<tr>
 							<th><label for="whq-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $f[0] ); ?></label></th>
 							<td>
-								<input id="whq-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" type="<?php echo esc_attr( $f[1] ); ?>" class="regular-text" value="<?php echo esc_attr( $s[ $key ] ); ?>" <?php echo 'number' === $f[1] ? 'min="1" max="64"' : ''; ?>>
+								<input id="whq-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" type="<?php echo esc_attr( $f[1] ); ?>" class="regular-text" value="<?php echo esc_attr( $s[ $key ] ); ?>" <?php echo 'number' === $f[1] ? 'min="1" max="512"' : ''; ?>>
 								<?php if ( $f[2] ) : ?><p class="description"><?php echo esc_html( $f[2] ); ?></p><?php endif; ?>
 							</td>
 						</tr>
@@ -596,7 +604,8 @@ class WHQ_Admin {
 			get_current_user_id(),
 			sanitize_textarea_field( self::p( 'message' ) ),
 			! empty( $_POST['internal'] ), // phpcs:ignore WordPress.Security.NonceVerification
-			sanitize_key( self::p( 'status' ) )
+			sanitize_key( self::p( 'status' ) ),
+			sanitize_textarea_field( self::p( 'links' ) )
 		);
 		WHQ_Portal::flash( 'success', __( 'Saved.', 'webman-hq' ) );
 		foreach ( $result['file_errors'] as $err ) {
@@ -802,7 +811,7 @@ class WHQ_Admin {
 			'from_email'    => sanitize_email( self::p( 'from_email' ) ),
 			'support_email' => sanitize_email( self::p( 'support_email' ) ),
 			'portal_path'   => trim( sanitize_title( self::p( 'portal_path' ) ), '/' ),
-			'max_upload_mb' => max( 1, min( 64, absint( self::p( 'max_upload_mb' ) ) ) ),
+			'max_upload_mb' => max( 1, min( 512, absint( self::p( 'max_upload_mb' ) ) ) ),
 		) );
 		if ( WHQ_Settings::get( 'portal_path' ) !== $old_path ) {
 			WHQ_Portal::add_rewrite_rules();

@@ -2,7 +2,7 @@
 
 Client portal for The Amazing Webman, built as a WordPress plugin.
 
-**Phase 1 (version 0.2.1):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
+**Phase 1 (version 0.3.0):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
 
 On laptops and desktops the portal switches to a black sidebar layout that matches theamazingwebman.com.
 
@@ -47,9 +47,10 @@ Download the new zip from GitHub, then Plugins → Add New → Upload Plugin →
 | Statuses | Received, Waiting on you, In progress, Ready to check, Done. Colour plus words. |
 | Quotes | Sending a quote sets *Waiting on you*; the client taps **Approve** and it moves to *In progress*. |
 | Sign-off | Set *Ready to check*; the client taps **Looks good** (Done) or replies, which moves it back to *In progress*. |
-| Files | Pictures, PDFs, Office files, text, CSV and zip; 10 MB each by default. Stored in `wp-content/uploads/webman-hq-private/` with web access blocked. Only the client who owns a file (or you) can open it. |
+| Files | Pictures, videos (MP4, MOV, WebM), audio (MP3, M4A), PDFs, Office files, text, CSV and zip; up to 100 MB each by default, capped by the server's PHP upload limit. Videos play in the browser (with byte-range streaming for iPhones). Stored in `wp-content/uploads/webman-hq-private/` with web access blocked. Only the client who owns a file (or you) can open it. |
 | Emails | Clients can choose every update or only when something needs them. You're emailed about new requests (marked [URGENT] when urgent), replies, quote approvals and sign-offs. |
 | Several websites | Add each of a client's websites on their Clients page. Clients pick the website when they ask for something, and can filter Requests by website. You can pick the website when adding a request for them, and the Inbox shows it. |
+| Big files | Clients (and you) can paste Google Drive, Dropbox, OneDrive or WeTransfer links instead of uploading. Links show as labelled chips; your email flags WeTransfer links because they expire after a few days. |
 | Private notes | Tick *Private note* when replying; clients never see these. |
 
 ## Security notes

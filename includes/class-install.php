@@ -108,6 +108,7 @@ class WHQ_Install {
 			original_name varchar(255) NOT NULL DEFAULT '',
 			stored_name varchar(255) NOT NULL DEFAULT '',
 			mime varchar(100) NOT NULL DEFAULT '',
+			link_url varchar(500) NOT NULL DEFAULT '',
 			size bigint(20) unsigned NOT NULL DEFAULT 0,
 			is_internal tinyint(1) NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',

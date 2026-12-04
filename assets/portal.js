@@ -9,8 +9,17 @@
 			return;
 		}
 		var original = label.textContent;
+		var max = parseInt( input.getAttribute( 'data-whq-max-bytes' ) || '0', 10 );
 		input.addEventListener( 'change', function () {
 			var n = input.files ? input.files.length : 0;
+			if ( max && n ) {
+				var tooBig = Array.prototype.filter.call( input.files, function ( f ) { return f.size > max; } );
+				if ( tooBig.length ) {
+					window.alert( tooBig.map( function ( f ) { return f.name; } ).join( ', ' ) + ( tooBig.length > 1 ? ' are' : ' is' ) + ' too big to upload here (max ' + Math.floor( max / 1048576 ) + ' MB). Please share it as a Google Drive or WeTransfer link instead.' );
+					input.value = '';
+					n = 0;
+				}
+			}
 			if ( n === 0 ) {
 				label.textContent = original;
 			} else if ( n === 1 ) {

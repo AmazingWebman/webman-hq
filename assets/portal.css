@@ -180,6 +180,12 @@ textarea.whq-input { resize: vertical; }
 .whq-file span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
 .whq-msg--mine .whq-file .whq-meta { color: #D1D5DB; }
 .whq-file--img { padding: 0; border: 0; background: none; }
+.whq-file--link span { max-width: 220px; }
+.whq-file--video { flex-direction: column; align-items: stretch; padding: 0; border: 0; background: none; width: 100%; max-width: 360px; }
+.whq-file--video video { width: 100%; max-height: 320px; border-radius: 10px; background: #000; display: block; }
+.whq-msg--mine .whq-file--video .whq-meta { color: #D1D5DB; }
+.whq-linkbox summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--whq-text); min-height: 32px; display: flex; align-items: center; }
+.whq-linkbox[open] summary { margin-bottom: 8px; }
 .whq-file--img img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; display: block; }
 
 .whq-reply { background: #FFFFFF; border: 1px solid var(--whq-line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -4px 16px rgba(17, 24, 39, .06); margin-top: 8px; }

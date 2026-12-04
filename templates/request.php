@@ -22,7 +22,11 @@ $whq_files_html = function ( $list ) {
 	echo '<div class="whq-files">';
 	foreach ( $list as $file ) {
 		$url = WHQ_Files::url( $file );
-		if ( WHQ_Files::is_image( $file ) ) {
+		if ( WHQ_Files::is_link( $file ) ) {
+			echo '<a class="whq-file whq-file--link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>' . esc_html( $file->original_name ) . '</span></a>';
+		} elseif ( WHQ_Files::is_video( $file ) ) {
+			echo '<div class="whq-file whq-file--video"><video controls playsinline preload="metadata" src="' . esc_url( $url ) . '"></video><a href="' . esc_url( $url ) . '" class="whq-meta">' . esc_html( $file->original_name ) . ' · ' . esc_html( WHQ_Files::human_size( $file->size ) ) . '</a></div>';
+		} elseif ( WHQ_Files::is_image( $file ) ) {
 			echo '<a class="whq-file whq-file--img" href="' . esc_url( $url ) . '" target="_blank" rel="noopener"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $file->original_name ) . '" loading="lazy"></a>';
 		} else {
 			echo '<a class="whq-file" href="' . esc_url( $url ) . '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/></svg><span>' . esc_html( $file->original_name ) . '</span><span class="whq-meta">' . esc_html( WHQ_Files::human_size( $file->size ) ) . '</span></a>';
@@ -136,12 +140,17 @@ $whq_files_html = function ( $list ) {
 		<textarea class="whq-input" id="whq-message" name="message" rows="3" placeholder="<?php esc_attr_e( 'Write a message…', 'webman-hq' ); ?>"></textarea>
 		<div class="whq-row whq-row--between">
 			<label class="whq-attach">
-				<input type="file" name="whq_files[]" multiple data-whq-files>
+				<input type="file" name="whq_files[]" multiple data-whq-files data-whq-max-bytes="<?php echo (int) WHQ_Files::max_bytes(); ?>">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>
 				<span data-whq-files-text><?php esc_html_e( 'Attach', 'webman-hq' ); ?></span>
 			</label>
 			<button class="whq-btn whq-btn--primary whq-btn--sm" type="submit"><?php esc_html_e( 'Send', 'webman-hq' ); ?></button>
 		</div>
+		<details class="whq-linkbox">
+			<summary><?php esc_html_e( 'Big files? Share a Google Drive or WeTransfer link', 'webman-hq' ); ?></summary>
+			<label class="whq-sr" for="whq-reply-links"><?php esc_html_e( 'Link to your files', 'webman-hq' ); ?></label>
+			<input class="whq-input" id="whq-reply-links" name="links" type="text" inputmode="url" autocomplete="off" placeholder="<?php esc_attr_e( 'Paste a link', 'webman-hq' ); ?>">
+		</details>
 	</form>
 	</div>
 	</div>

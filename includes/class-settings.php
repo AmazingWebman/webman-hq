@@ -22,7 +22,7 @@ class WHQ_Settings {
 			'from_email'      => get_option( 'admin_email' ),
 			'support_email'   => get_option( 'admin_email' ),
 			'accent'          => '#4D7C0F',
-			'max_upload_mb'   => 10,
+			'max_upload_mb'   => 100,
 		);
 	}
 

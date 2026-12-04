@@ -168,6 +168,13 @@ class WHQ_Portal {
 	}
 
 	private static function check_nonce( $action ) {
+		$length = isset( $_SERVER['CONTENT_LENGTH'] ) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+		if ( empty( $_POST ) && $length > 0 && is_user_logged_in() ) {
+			/* translators: %d MB */
+			self::flash( 'error', sprintf( __( 'Those files are too big to upload together (max %d MB each). Try fewer files, or share a Google Drive or WeTransfer link instead.', 'webman-hq' ), WHQ_Files::max_mb() ) );
+			wp_safe_redirect( wp_get_referer() ? wp_get_referer() : self::url() );
+			exit;
+		}
 		if ( ! isset( $_POST['_whqnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_whqnonce'] ) ), $action ) ) {
 			wp_die( esc_html__( 'This form has expired. Please go back, refresh the page and try again.', 'webman-hq' ), '', array( 'response' => 403, 'back_link' => true ) );
 		}
@@ -284,10 +291,13 @@ class WHQ_Portal {
 			'title'  => __( 'Ask for something', 'webman-hq' ),
 			'nav'    => 'requests',
 			'sites'  => WHQ_DB::get_sites( $client_id ),
-			'old'    => array( 'type' => 'change', 'urgency' => 'no_rush', 'description' => '', 'site_id' => isset( $_GET['site'] ) ? absint( $_GET['site'] ) : 0 ), // phpcs:ignore WordPress.Security.NonceVerification
+			'old'    => array( 'type' => 'change', 'urgency' => 'no_rush', 'description' => '', 'links' => '', 'site_id' => isset( $_GET['site'] ) ? absint( $_GET['site'] ) : 0 ), // phpcs:ignore WordPress.Security.NonceVerification
 			'error'  => '',
 		);
 
+		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && empty( $_POST ) ) {
+			self::check_nonce( 'whq_ask' ); // Shows the "too big" message.
+		}
 		if ( self::is_post( 'ask' ) ) {
 			self::check_nonce( 'whq_ask' );
 			$input  = array(
@@ -295,6 +305,7 @@ class WHQ_Portal {
 				'urgency'     => sanitize_key( self::post( 'urgency' ) ),
 				'description' => sanitize_textarea_field( self::post( 'description' ) ),
 				'site_id'     => absint( self::post( 'site_id' ) ),
+				'links'       => sanitize_textarea_field( self::post( 'links' ) ),
 			);
 			$result = WHQ_Requests::client_create( get_current_user_id(), $input );
 			if ( is_wp_error( $result ) ) {
@@ -349,7 +360,7 @@ class WHQ_Portal {
 			self::check_nonce( 'whq_request_' . $req->id );
 			$result = null;
 			if ( self::is_post( 'reply' ) ) {
-				$result = WHQ_Requests::client_reply( $req, $uid, sanitize_textarea_field( self::post( 'message' ) ) );
+				$result = WHQ_Requests::client_reply( $req, $uid, sanitize_textarea_field( self::post( 'message' ) ), sanitize_textarea_field( self::post( 'links' ) ) );
 				if ( ! is_wp_error( $result ) ) {
 					self::flash( 'success', __( 'Message sent.', 'webman-hq' ) );
 				}

@@ -29,6 +29,11 @@ class WHQ_Files {
 			'csv'          => 'text/csv',
 			'txt'          => 'text/plain',
 			'zip'          => 'application/zip',
+			'mp4|m4v'      => 'video/mp4',
+			'mov|qt'       => 'video/quicktime',
+			'webm'         => 'video/webm',
+			'mp3'          => 'audio/mpeg',
+			'm4a'          => 'audio/mp4',
 		);
 	}
 
@@ -64,7 +69,7 @@ class WHQ_Files {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- validated per file below.
 		$files = $_FILES[ $field ];
 		$names = (array) $files['name'];
-		$max   = (int) WHQ_Settings::get( 'max_upload_mb' ) * MB_IN_BYTES;
+		$max   = self::max_bytes();
 		self::protect_upload_dir();
 
 		$count = 0;
@@ -153,11 +158,97 @@ class WHQ_Files {
 		return ! $file->is_internal && (int) $file->client_id === whq_user_client_id() && $file->client_id > 0;
 	}
 
+	/** Largest single upload allowed: our setting, capped by the server's PHP limits. */
+	public static function max_bytes() {
+		$setting = (int) WHQ_Settings::get( 'max_upload_mb' ) * MB_IN_BYTES;
+		$server  = (int) wp_max_upload_size();
+		return $server > 0 ? min( $setting, $server ) : $setting;
+	}
+
+	public static function max_mb() {
+		return max( 1, (int) floor( self::max_bytes() / MB_IN_BYTES ) );
+	}
+
+	/**
+	 * Save shared links (Google Drive, Dropbox, WeTransfer…) for big files.
+	 *
+	 * @param string $text One or more links, separated by spaces or new lines.
+	 * @return array{saved:int[],errors:string[]}
+	 */
+	public static function add_links( $text, $client_id, $request_id, $message_id = 0, $internal = false ) {
+		global $wpdb;
+		$result = array( 'saved' => array(), 'errors' => array() );
+		$parts  = preg_split( '/\s+/', trim( (string) $text ), -1, PREG_SPLIT_NO_EMPTY );
+		foreach ( array_slice( $parts, 0, 5 ) as $part ) {
+			$ok   = (bool) preg_match( '#^(https?://|www\.)#i', $part );
+			$url  = $ok ? esc_url_raw( $part, array( 'https', 'http' ) ) : '';
+			$host = $url ? (string) wp_parse_url( $url, PHP_URL_HOST ) : '';
+			if ( ! $host || false === strpos( $host, '.' ) ) {
+				/* translators: %s what the client typed */
+				$result['errors'][] = sprintf( __( '"%s" doesn\'t look like a web link, so it wasn\'t added.', 'webman-hq' ), mb_substr( $part, 0, 60 ) );
+				continue;
+			}
+			$wpdb->insert( WHQ_DB::table( 'files' ), array(
+				'client_id'     => (int) $client_id,
+				'request_id'    => (int) $request_id,
+				'message_id'    => (int) $message_id,
+				'user_id'       => get_current_user_id(),
+				'original_name' => self::link_label( $url ),
+				'stored_name'   => '',
+				'mime'          => 'link',
+				'link_url'      => mb_substr( $url, 0, 500 ),
+				'size'          => 0,
+				'is_internal'   => $internal ? 1 : 0,
+				'created_at'    => WHQ_DB::now(),
+			) );
+			$result['saved'][] = (int) $wpdb->insert_id;
+		}
+		return $result;
+	}
+
+	/** Friendly name for a shared link, based on where it points. */
+	public static function link_label( $url ) {
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		$map  = array(
+			'drive.google.com' => __( 'Google Drive link', 'webman-hq' ),
+			'docs.google.com'  => __( 'Google Docs link', 'webman-hq' ),
+			'photos.google.com' => __( 'Google Photos link', 'webman-hq' ),
+			'wetransfer.com'   => __( 'WeTransfer link', 'webman-hq' ),
+			'we.tl'            => __( 'WeTransfer link', 'webman-hq' ),
+			'dropbox.com'      => __( 'Dropbox link', 'webman-hq' ),
+			'onedrive.live.com' => __( 'OneDrive link', 'webman-hq' ),
+			'1drv.ms'          => __( 'OneDrive link', 'webman-hq' ),
+			'icloud.com'       => __( 'iCloud link', 'webman-hq' ),
+		);
+		foreach ( $map as $domain => $label ) {
+			if ( $host === $domain || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain ) {
+				return $label;
+			}
+		}
+		return preg_replace( '/^www\./', '', $host );
+	}
+
+	public static function is_link( $file ) {
+		return 'link' === $file->mime;
+	}
+
+	public static function is_wetransfer( $file ) {
+		$host = strtolower( (string) wp_parse_url( (string) $file->link_url, PHP_URL_HOST ) );
+		return self::is_link( $file ) && ( 'we.tl' === $host || 'wetransfer.com' === $host || '.wetransfer.com' === substr( $host, -15 ) );
+	}
+
+	public static function is_video( $file ) {
+		return 0 === strpos( $file->mime, 'video/' );
+	}
+
 	public static function is_image( $file ) {
 		return 0 === strpos( $file->mime, 'image/' ) && 'image/heic' !== $file->mime;
 	}
 
 	public static function url( $file ) {
+		if ( self::is_link( $file ) ) {
+			return $file->link_url;
+		}
 		return WHQ_Portal::url( 'file/' . (int) $file->id );
 	}
 
@@ -173,14 +264,49 @@ class WHQ_Files {
 			status_header( 404 );
 			wp_die( esc_html__( 'File not found.', 'webman-hq' ), '', array( 'response' => 404 ) );
 		}
-		$inline = self::is_image( $file ) || 'application/pdf' === $file->mime;
+		$inline = self::is_image( $file ) || self::is_video( $file ) || 0 === strpos( $file->mime, 'audio/' ) || 'application/pdf' === $file->mime;
+		$size   = filesize( $path );
+		$start  = 0;
+		$end    = $size - 1;
 		nocache_headers();
 		header( 'Content-Type: ' . $file->mime );
-		header( 'Content-Length: ' . filesize( $path ) );
+		header( 'Accept-Ranges: bytes' );
 		header( 'X-Content-Type-Options: nosniff' );
-		header( "Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" );
-		header( 'Content-Disposition: ' . ( $inline ? 'inline' : 'attachment' ) . '; filename="' . str_replace( '"', '', $file->original_name ) . '"' );
-		readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		header( "Content-Security-Policy: default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" );
+		header( 'Content-Disposition: ' . ( $inline ? 'inline' : 'attachment' ) . '; filename="' . str_replace( array( '"', "\r", "\n" ), '', $file->original_name ) . '"' );
+
+		// Videos on iPhones and Safari need byte ranges to play.
+		$range = isset( $_SERVER['HTTP_RANGE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_RANGE'] ) ) : '';
+		if ( $range && preg_match( '/^bytes=(\d*)-(\d*)$/', $range, $m ) ) {
+			if ( '' === $m[1] && '' !== $m[2] ) { // Last N bytes.
+				$start = max( 0, $size - (int) $m[2] );
+			} else {
+				$start = (int) $m[1];
+				$end   = '' === $m[2] ? $end : min( (int) $m[2], $end );
+			}
+			if ( $start > $end || $start >= $size ) {
+				status_header( 416 );
+				header( 'Content-Range: bytes */' . $size );
+				exit;
+			}
+			status_header( 206 );
+			header( 'Content-Range: bytes ' . $start . '-' . $end . '/' . $size );
+		}
+		$length = $end - $start + 1;
+		header( 'Content-Length: ' . $length );
+
+		// phpcs:disable WordPress.WP.AlternativeFunctions
+		$fh = fopen( $path, 'rb' );
+		fseek( $fh, $start );
+		$left = $length;
+		while ( $left > 0 && ! feof( $fh ) ) {
+			$chunk = fread( $fh, (int) min( 1048576, $left ) );
+			echo $chunk; // phpcs:ignore WordPress.Security.EscapeOutput
+			$left -= strlen( $chunk );
+			flush();
+		}
+		fclose( $fh );
+		// phpcs:enable
 		exit;
 	}
 
