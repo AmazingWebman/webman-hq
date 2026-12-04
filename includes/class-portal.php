@@ -381,7 +381,8 @@ class WHQ_Portal {
 				}
 				if ( ! is_wp_error( $result ) ) {
 					$messages = array(
-						'saved'           => __( 'Saved.', 'webman-hq' ),
+						'saved'           => __( 'Saved. Tap Send at the bottom of the list when you\'re done.', 'webman-hq' ),
+						'all_marked'      => __( 'Marked as looking good. Check the list, then tap Send.', 'webman-hq' ),
 						'done'            => __( 'Everything looks good, so we\'ve marked it as done. Thanks!', 'webman-hq' ),
 						'feedback_sent'   => __( 'Thanks, we\'ve got your notes and we\'re on it.', 'webman-hq' ),
 						'nothing_to_send' => __( 'No changes noted yet, so there\'s nothing to send.', 'webman-hq' ),

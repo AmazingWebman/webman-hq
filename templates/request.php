@@ -161,7 +161,7 @@ $whq_files_html = function ( $list ) {
 				/* translators: %d number of pages */
 				printf( esc_html( _n( '%d page to check', '%d pages to check', $whq_c['total'], 'webman-hq' ) ), (int) $whq_c['total'] );
 			?></h2>
-			<p class="whq-body"><?php esc_html_e( 'Open each page, then tap "Looks good" or "Needs changes". You can do a few at a time and come back. When every page is checked, we\'ll get your notes automatically.', 'webman-hq' ); ?></p>
+			<p class="whq-body"><?php esc_html_e( 'Open each page, then tap "Looks good" or "Needs changes". You can do a few at a time and come back. Nothing is sent until you tap Send at the bottom.', 'webman-hq' ); ?></p>
 			<div class="whq-progress" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $whq_c['total']; ?>" aria-valuenow="<?php echo (int) $whq_done; ?>" aria-label="<?php esc_attr_e( 'Pages checked', 'webman-hq' ); ?>">
 				<span style="width:<?php echo esc_attr( (string) round( 100 * $whq_done / max( 1, $whq_c['total'] ) ) ); ?>%"></span>
 			</div>
@@ -208,28 +208,54 @@ $whq_files_html = function ( $list ) {
 				</ol>
 			<?php endforeach; ?>
 
-			<?php if ( $whq_c['pending'] > 0 || $whq_c['changes'] > 0 ) : ?>
-				<div class="whq-checklist__footer whq-stack-sm">
-					<?php if ( $whq_c['pending'] > 0 ) : ?>
-						<form method="post" action="<?php echo esc_url( $self ); ?>" data-whq-once>
-							<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
-							<input type="hidden" name="whq_action" value="check_all_ok">
-							<button class="whq-btn whq-btn--outline" type="submit"><?php
-								/* translators: %d pages */
-								printf( esc_html( _n( 'The other %d page looks good', 'The other %d pages look good', $whq_c['pending'], 'webman-hq' ) ), (int) $whq_c['pending'] );
-							?></button>
-						</form>
-					<?php endif; ?>
-					<?php if ( $whq_c['changes'] > 0 && $whq_c['pending'] > 0 ) : ?>
-						<form method="post" action="<?php echo esc_url( $self ); ?>" data-whq-once>
-							<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
-							<input type="hidden" name="whq_action" value="check_send">
-							<button class="whq-btn whq-btn--outline" type="submit"><?php esc_html_e( 'Send my notes so far', 'webman-hq' ); ?></button>
-						</form>
-						<p class="whq-hint"><?php esc_html_e( 'Sends us your notes now, so we can start on them. You can check the rest when we send it back.', 'webman-hq' ); ?></p>
-					<?php endif; ?>
-				</div>
-			<?php endif; ?>
+			<div class="whq-checklist__footer whq-stack-sm" id="whq-check-send">
+				<?php if ( $whq_c['pending'] > 0 ) : ?>
+					<form method="post" action="<?php echo esc_url( $self ); ?>#whq-check-send" data-whq-once>
+						<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
+						<input type="hidden" name="whq_action" value="check_all_ok">
+						<button class="whq-btn whq-btn--outline" type="submit"><?php
+							/* translators: %d pages */
+							printf( esc_html( _n( 'Mark the other %d page as looking good', 'Mark the other %d pages as looking good', $whq_c['pending'], 'webman-hq' ) ), (int) $whq_c['pending'] );
+						?></button>
+					</form>
+				<?php endif; ?>
+				<p class="whq-strong"><?php
+					if ( 0 === $whq_c['pending'] && 0 === $whq_c['changes'] ) {
+						/* translators: %d pages */
+						printf( esc_html( _n( 'All %d page looks good.', 'All %d pages look good.', $whq_c['total'], 'webman-hq' ) ), (int) $whq_c['total'] );
+					} elseif ( 0 === $whq_c['pending'] ) {
+						/* translators: 1: pages with notes, 2: pages that look good */
+						printf( esc_html__( 'All checked: %1$d with notes, %2$d look good.', 'webman-hq' ), (int) $whq_c['changes'], (int) $whq_c['ok'] );
+					} else {
+						/* translators: 1: checked, 2: total */
+						printf( esc_html__( '%1$d of %2$d checked so far.', 'webman-hq' ), (int) ( $whq_c['ok'] + $whq_c['changes'] ), (int) $whq_c['total'] );
+					}
+				?></p>
+				<?php if ( 0 === $whq_c['pending'] || $whq_c['changes'] > 0 ) : ?>
+					<form method="post" action="<?php echo esc_url( $self ); ?>" data-whq-once>
+						<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
+						<input type="hidden" name="whq_action" value="check_send">
+						<button class="whq-btn whq-btn--primary whq-btn--lg" type="submit"><?php
+							if ( $whq_c['changes'] > 0 ) {
+								echo 0 === $whq_c['pending'] ? esc_html__( 'Send my notes', 'webman-hq' ) : esc_html__( 'Send my notes so far', 'webman-hq' );
+							} else {
+								esc_html_e( 'Send: all looks good', 'webman-hq' );
+							}
+						?></button>
+					</form>
+					<p class="whq-hint"><?php
+						if ( $whq_c['changes'] > 0 && $whq_c['pending'] > 0 ) {
+							esc_html_e( 'We\'ll start on your notes now. You can check the rest when we send it back.', 'webman-hq' );
+						} elseif ( $whq_c['changes'] > 0 ) {
+							esc_html_e( 'We\'ll get your notes and start on the changes.', 'webman-hq' );
+						} else {
+							esc_html_e( 'We\'ll mark the request as done.', 'webman-hq' );
+						}
+					?></p>
+				<?php else : ?>
+					<p class="whq-hint"><?php esc_html_e( 'When you\'ve checked every page, a Send button appears here.', 'webman-hq' ); ?></p>
+				<?php endif; ?>
+			</div>
 		</section>
 	<?php endif; ?>
 

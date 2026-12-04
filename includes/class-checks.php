@@ -2,8 +2,8 @@
 /**
  * Pages to check: when work is "Ready to check", you can list one or many pages
  * (grouped under headings like "Blogs"). The client marks each one "Looks good"
- * or "Needs changes" with a note. When nothing is left to check, you're told:
- * all good closes the request; any changes put it back In progress.
+ * or "Needs changes" with a note, then taps Send: all good closes the request;
+ * any changes come to you and put it back In progress. Nothing is sent before Send.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -142,7 +142,7 @@ class WHQ_Checks {
 			'comment'    => 'changes' === $verdict ? $comment : '',
 			'updated_at' => WHQ_DB::now(),
 		), array( 'id' => (int) $item->id ) );
-		return self::maybe_finish( $req, $user_id );
+		return array( 'finished' => false, 'result' => 'saved' ); // Nothing is sent until they tap Send.
 	}
 
 	/** "Everything else looks good": approve every page still to check. */
@@ -152,7 +152,7 @@ class WHQ_Checks {
 		}
 		global $wpdb;
 		$wpdb->update( WHQ_DB::table( 'checks' ), array( 'status' => 'ok', 'updated_at' => WHQ_DB::now() ), array( 'request_id' => (int) $req->id, 'status' => 'pending' ) );
-		return self::maybe_finish( $req, $user_id );
+		return array( 'finished' => false, 'result' => 'all_marked' );
 	}
 
 	/**
