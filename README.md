@@ -2,7 +2,7 @@
 
 Client portal for The Amazing Webman, built as a WordPress plugin.
 
-**Phase 1 (version 0.3.4):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
+**Phase 1 (version 0.4.0):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
 
 On laptops and desktops the portal switches to a black sidebar layout that matches theamazingwebman.com.
 
@@ -70,3 +70,13 @@ includes/                Settings, install, data, auth, files, emails, requests,
 templates/               Portal pages and the email layout
 assets/                  Portal and admin CSS, small JS, fonts
 ```
+
+## Email replies (0.4.0)
+
+Clients can reply to any HQ email, or email a new request, without logging in. You can reply to HQ's emails to answer a client.
+
+1. In SiteGround, create a mailbox for HQ (Site Tools → Email → Accounts), e.g. hq@theamazingwebman.com.
+2. In WordPress: Webman HQ → Settings → Email replies. Enter the address, IMAP server, username and password, tick "Turn on", save.
+3. Optional but recommended: a SiteGround cron job every 2 minutes running `php /path/to/wp-cron.php` (the exact command is shown on the settings page).
+
+How emails are matched: HQ's emails carry a reference like [HQ-42] in the subject and thread headers. A reply from one of the client's contacts is added to that request; a new email from a contact starts a new request; an email from you is sent to the client as your reply. Anything else (unknown senders) is forwarded to you; auto-replies and bounces are ignored. Quoted history and signatures are removed; attachments are checked like uploads; Google Drive/WeTransfer/Dropbox links become link chips. Only emails that arrive after you turn it on are read.

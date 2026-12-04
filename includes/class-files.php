@@ -129,6 +129,62 @@ class WHQ_Files {
 		return $result;
 	}
 
+	/** Files from a form upload, or from an email ($extra['attachments']). */
+	public static function attach( array $extra, $client_id, $request_id, $message_id, $user_id, $internal = false ) {
+		if ( empty( $extra['attachments'] ) ) {
+			return self::handle_uploads( 'whq_files', $client_id, $request_id, $message_id, $internal );
+		}
+		$result = array( 'saved' => array(), 'errors' => array() );
+		foreach ( array_slice( $extra['attachments'], 0, self::MAX_FILES ) as $a ) {
+			$id = self::save_data( $a['name'], $a['data'], $client_id, $request_id, $message_id, $user_id, $internal );
+			if ( is_wp_error( $id ) ) {
+				$result['errors'][] = $id->get_error_message();
+			} else {
+				$result['saved'][] = $id;
+			}
+		}
+		return $result;
+	}
+
+	/** Save file contents (e.g. an email attachment) with the same checks as uploads. */
+	public static function save_data( $name, $data, $client_id, $request_id, $message_id, $user_id, $internal = false ) {
+		$name = sanitize_file_name( (string) $name );
+		$size = strlen( (string) $data );
+		if ( $size > self::max_bytes() ) {
+			/* translators: 1: file name, 2: size limit in MB */
+			return new WP_Error( 'size', sprintf( __( '%1$s is too big (max %2$d MB).', 'webman-hq' ), $name, self::max_mb() ) );
+		}
+		self::protect_upload_dir();
+		$tmp = wp_tempnam( $name );
+		file_put_contents( $tmp, $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$check = wp_check_filetype_and_ext( $tmp, $name, self::allowed_types() );
+		if ( empty( $check['ext'] ) || empty( $check['type'] ) ) {
+			wp_delete_file( $tmp );
+			/* translators: %s file name */
+			return new WP_Error( 'type', sprintf( __( '%s is not a file type we accept.', 'webman-hq' ), $name ) );
+		}
+		$stored = wp_generate_password( 32, false ) . '.' . $check['ext'];
+		if ( ! @rename( $tmp, self::dir() . '/' . $stored ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			wp_delete_file( $tmp );
+			/* translators: %s file name */
+			return new WP_Error( 'save', sprintf( __( '%s could not be saved.', 'webman-hq' ), $name ) );
+		}
+		global $wpdb;
+		$wpdb->insert( WHQ_DB::table( 'files' ), array(
+			'client_id'     => (int) $client_id,
+			'request_id'    => (int) $request_id,
+			'message_id'    => (int) $message_id,
+			'user_id'       => (int) $user_id,
+			'original_name' => $name,
+			'stored_name'   => $stored,
+			'mime'          => $check['type'],
+			'size'          => $size,
+			'is_internal'   => $internal ? 1 : 0,
+			'created_at'    => WHQ_DB::now(),
+		) );
+		return (int) $wpdb->insert_id;
+	}
+
 	public static function get( $id ) {
 		global $wpdb;
 		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . WHQ_DB::table( 'files' ) . ' WHERE id = %d', $id ) );

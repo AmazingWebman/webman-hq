@@ -104,7 +104,7 @@ $whq_files_html = function ( $list ) {
 			</div>
 			<span class="whq-meta"><?php
 				$whq_author = get_userdata( $req->user_id );
-				echo esc_html( ( 'admin' === $req->source ? $whq_us_name : ( (int) $req->user_id === $whq_me ? __( 'You', 'webman-hq' ) : ( $whq_author ? $whq_author->display_name : $whq_us_name ) ) ) . ' · ' . whq_when( $req->created_at ) );
+				echo esc_html( ( 'admin' === $req->source ? $whq_us_name : ( (int) $req->user_id === $whq_me ? __( 'You', 'webman-hq' ) : ( $whq_author ? $whq_author->display_name : $whq_us_name ) ) ) . ' · ' . whq_when( $req->created_at ) . ( 'email' === $req->source ? ' · ' . __( 'by email', 'webman-hq' ) : '' ) );
 			?></span>
 		</li>
 		<?php foreach ( $messages as $msg ) : ?>
@@ -128,7 +128,7 @@ $whq_files_html = function ( $list ) {
 					<?php endif; ?>
 					<?php $whq_files_html( $files[ (int) $msg->id ] ?? array() ); ?>
 				</div>
-				<span class="whq-meta"><?php echo esc_html( $whq_from . ' · ' . whq_when( $msg->created_at ) ); ?></span>
+				<span class="whq-meta"><?php echo esc_html( $whq_from . ' · ' . whq_when( $msg->created_at ) . ( 'email' === ( $msg->channel ?? '' ) ? ' · ' . __( 'by email', 'webman-hq' ) : '' ) ); ?></span>
 			</li>
 		<?php endforeach; ?>
 	</ol>
@@ -149,6 +149,9 @@ $whq_files_html = function ( $list ) {
 		<p class="whq-hint whq-attach-limit"><?php
 			/* translators: %d MB */
 			printf( esc_html__( 'Attach pictures, videos or documents up to %d MB each.', 'webman-hq' ), (int) WHQ_Files::max_mb() );
+			if ( WHQ_Inbound::enabled() ) {
+				echo ' ' . esc_html__( 'You can also just reply to our emails.', 'webman-hq' );
+			}
 		?></p>
 		<details class="whq-linkbox">
 			<summary><?php esc_html_e( 'Big files? Share a Google Drive or WeTransfer link', 'webman-hq' ); ?></summary>

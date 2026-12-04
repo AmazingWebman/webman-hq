@@ -94,6 +94,7 @@ class WHQ_Install {
 			author_type varchar(10) NOT NULL DEFAULT 'client',
 			body longtext NULL,
 			is_internal tinyint(1) NOT NULL DEFAULT 0,
+			channel varchar(20) NOT NULL DEFAULT 'portal',
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			KEY request_id (request_id)

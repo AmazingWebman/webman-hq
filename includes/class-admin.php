@@ -14,7 +14,7 @@ class WHQ_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notices' ) );
 
-		$actions = array( 'reply', 'quote', 'edit_request', 'new_request', 'add_client', 'update_client', 'add_contact', 'send_login', 'add_site', 'delete_site', 'save_settings', 'test_email' );
+		$actions = array( 'reply', 'quote', 'edit_request', 'new_request', 'add_client', 'update_client', 'add_contact', 'send_login', 'add_site', 'delete_site', 'save_settings', 'test_email', 'save_inbound', 'check_inbound' );
 		foreach ( $actions as $action ) {
 			add_action( 'admin_post_whq_' . $action, array( __CLASS__, 'handle_' . $action ) );
 		}
@@ -221,7 +221,7 @@ class WHQ_Admin {
 				<div class="whq-col-main">
 					<div class="whq-thread">
 						<div class="whq-msg whq-msg--client">
-							<div class="whq-msg__head"><strong><?php echo esc_html( $author ? $author->display_name : self::client_name( $req->client_id ) ); ?></strong> · <?php echo esc_html( wp_date( 'j M Y, H:i', strtotime( $req->created_at . ' UTC' ) ) ); ?></div>
+							<div class="whq-msg__head"><strong><?php echo esc_html( $author ? $author->display_name : self::client_name( $req->client_id ) ); ?></strong> · <?php echo esc_html( wp_date( 'j M Y, H:i', strtotime( $req->created_at . ' UTC' ) ) ); ?><?php if ( 'email' === $req->source ) : ?> · <?php esc_html_e( 'by email', 'webman-hq' ); ?><?php endif; ?></div>
 							<div class="whq-msg__body"><?php echo whq_format_text( $req->description ); // phpcs:ignore WordPress.Security.EscapeOutput ?></div>
 							<?php $files_html( $files[0] ?? array() ); ?>
 						</div>
@@ -234,6 +234,7 @@ class WHQ_Admin {
 							<div class="whq-msg whq-msg--<?php echo esc_attr( $m->is_internal ? 'internal' : $m->author_type ); ?>">
 								<div class="whq-msg__head">
 									<strong><?php echo esc_html( $u ? $u->display_name : '' ); ?></strong> · <?php echo esc_html( wp_date( 'j M Y, H:i', strtotime( $m->created_at . ' UTC' ) ) ); ?>
+									<?php if ( 'email' === ( $m->channel ?? '' ) ) : ?> · <?php esc_html_e( 'by email', 'webman-hq' ); ?><?php endif; ?>
 									<?php if ( $m->is_internal ) : ?><span class="whq-pill"><?php esc_html_e( 'Private note', 'webman-hq' ); ?></span><?php endif; ?>
 								</div>
 								<?php if ( '' !== trim( (string) $m->body ) ) : ?>
@@ -581,6 +582,8 @@ class WHQ_Admin {
 					printf( esc_html__( 'Sends a test email to %s.', 'webman-hq' ), esc_html( $s['notify_email'] ) );
 				?> <button class="button"><?php esc_html_e( 'Send test email', 'webman-hq' ); ?></button></p>
 			</form>
+			<?php self::inbound_section( $s ); ?>
+
 			<p class="description"><?php
 				/* translators: %s portal URL */
 				printf( esc_html__( 'Your clients log in at: %s', 'webman-hq' ), '<a href="' . esc_url( WHQ_Portal::url( 'login' ) ) . '" target="_blank" rel="noopener">' . esc_html( WHQ_Portal::url( 'login' ) ) . '</a>' ); // phpcs:ignore WordPress.Security.EscapeOutput
@@ -822,6 +825,107 @@ class WHQ_Admin {
 		}
 		WHQ_Portal::flash( 'success', __( 'Settings saved.', 'webman-hq' ) );
 		self::back( admin_url( 'admin.php?page=whq-settings' ) );
+	}
+
+	/** Settings: let clients (and you) reply by email. */
+	private static function inbound_section( $s ) {
+		$state   = WHQ_Inbound::state();
+		$has_pw  = '' !== WHQ_Inbound::password();
+		$cron    = 'php ' . ABSPATH . 'wp-cron.php';
+		?>
+		<hr>
+		<h2 id="whq-email-replies"><?php esc_html_e( 'Email replies', 'webman-hq' ); ?></h2>
+		<p><?php esc_html_e( 'Let clients reply to HQ\'s emails, or email you a new request, without logging in. You can also reply to HQ\'s emails to answer a client.', 'webman-hq' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Create a mailbox just for HQ in SiteGround (Site Tools → Email → Accounts), such as hq@yourdomain, then enter its details here. HQ checks it every 2 minutes. Only emails from your clients\' contacts and from you are added; anything else is forwarded to you.', 'webman-hq' ); ?></p>
+		<?php self::form_open( 'save_inbound', 'autocomplete="off"' ); ?>
+			<table class="form-table" role="presentation">
+				<tr><th><?php esc_html_e( 'Turn on', 'webman-hq' ); ?></th><td><label><input type="checkbox" name="inbound_enabled" value="1" <?php checked( ! empty( $s['inbound_enabled'] ) ); ?>> <?php esc_html_e( 'Add email replies to HQ', 'webman-hq' ); ?></label></td></tr>
+				<tr><th><label for="whq-inbound_address"><?php esc_html_e( 'HQ email address', 'webman-hq' ); ?></label></th><td><input id="whq-inbound_address" name="inbound_address" type="email" class="regular-text" value="<?php echo esc_attr( $s['inbound_address'] ); ?>" placeholder="hq@theamazingwebman.com"><p class="description"><?php esc_html_e( 'Clients\' replies go here. HQ\'s emails get this as their reply address.', 'webman-hq' ); ?></p></td></tr>
+				<tr><th><label for="whq-imap_host"><?php esc_html_e( 'Incoming mail server (IMAP)', 'webman-hq' ); ?></label></th><td><input id="whq-imap_host" name="imap_host" type="text" class="regular-text" value="<?php echo esc_attr( $s['imap_host'] ); ?>" placeholder="mail.theamazingwebman.com"><p class="description"><?php esc_html_e( 'In SiteGround: Email → Accounts → ⋮ next to the mailbox → Mail Configuration → Manual settings.', 'webman-hq' ); ?></p></td></tr>
+				<tr><th><label for="whq-imap_port"><?php esc_html_e( 'Port and security', 'webman-hq' ); ?></label></th><td>
+					<input id="whq-imap_port" name="imap_port" type="number" min="1" max="65535" class="small-text" value="<?php echo esc_attr( $s['imap_port'] ); ?>">
+					<select name="imap_security" aria-label="<?php esc_attr_e( 'Security', 'webman-hq' ); ?>">
+						<option value="ssl" <?php selected( $s['imap_security'], 'ssl' ); ?>>SSL/TLS (993)</option>
+						<option value="starttls" <?php selected( $s['imap_security'], 'starttls' ); ?>>STARTTLS (143)</option>
+						<option value="none" <?php selected( $s['imap_security'], 'none' ); ?>><?php esc_html_e( 'None (not recommended)', 'webman-hq' ); ?></option>
+					</select>
+					<label style="margin-left:12px"><input type="checkbox" name="imap_verify" value="1" <?php checked( ! empty( $s['imap_verify'] ) ); ?>> <?php esc_html_e( 'Check the server\'s certificate', 'webman-hq' ); ?></label>
+				</td></tr>
+				<tr><th><label for="whq-imap_user"><?php esc_html_e( 'Username', 'webman-hq' ); ?></label></th><td><input id="whq-imap_user" name="imap_user" type="text" class="regular-text" value="<?php echo esc_attr( $s['imap_user'] ); ?>" placeholder="hq@theamazingwebman.com" autocomplete="off"><p class="description"><?php esc_html_e( 'Usually the full email address.', 'webman-hq' ); ?></p></td></tr>
+				<tr><th><label for="whq-imap_pass"><?php esc_html_e( 'Mailbox password', 'webman-hq' ); ?></label></th><td><input id="whq-imap_pass" name="imap_pass" type="password" class="regular-text" value="" autocomplete="new-password" placeholder="<?php echo $has_pw ? esc_attr__( 'Saved. Leave empty to keep it.', 'webman-hq' ) : ''; ?>"><p class="description"><?php esc_html_e( 'Stored encrypted.', 'webman-hq' ); ?></p></td></tr>
+			</table>
+			<p><button class="button button-primary"><?php esc_html_e( 'Save and test connection', 'webman-hq' ); ?></button></p>
+		</form>
+
+		<?php if ( ! empty( $s['inbound_enabled'] ) ) : ?>
+			<h3><?php esc_html_e( 'Status', 'webman-hq' ); ?></h3>
+			<p>
+				<?php if ( $state['last_check'] ) : ?>
+					<?php
+					/* translators: 1: time ago, 2: number of emails */
+					printf( esc_html__( 'Last checked %1$s. Emails handled so far: %2$d.', 'webman-hq' ), esc_html( human_time_diff( $state['last_check'] ) . ' ' . __( 'ago', 'webman-hq' ) ), (int) $state['handled'] );
+					?>
+				<?php else : ?>
+					<?php esc_html_e( 'Not checked yet.', 'webman-hq' ); ?>
+				<?php endif; ?>
+			</p>
+			<?php if ( $state['last_error'] ) : ?>
+				<div class="notice notice-error inline"><p><?php echo esc_html( $state['last_error'] ); ?></p></div>
+			<?php endif; ?>
+			<?php self::form_open( 'check_inbound' ); ?>
+				<p><button class="button"><?php esc_html_e( 'Check the mailbox now', 'webman-hq' ); ?></button></p>
+			</form>
+			<p class="description"><?php esc_html_e( 'For checks every 2 minutes even when nobody visits HQ, add a cron job in SiteGround (Site Tools → Devs → Cron Jobs), set to run every 2 minutes, with this command:', 'webman-hq' ); ?><br><code><?php echo esc_html( $cron ); ?></code></p>
+		<?php endif;
+	}
+
+	public static function handle_save_inbound() {
+		self::guard( 'whq_save_inbound' );
+		// phpcs:disable WordPress.Security.NonceVerification -- checked in guard().
+		$was     = WHQ_Settings::all();
+		$address = sanitize_email( wp_unslash( $_POST['inbound_address'] ?? '' ) );
+		$sec     = sanitize_key( $_POST['imap_security'] ?? 'ssl' );
+		WHQ_Settings::update( array(
+			'inbound_enabled' => empty( $_POST['inbound_enabled'] ) ? 0 : 1,
+			'inbound_address' => $address,
+			'imap_host'       => sanitize_text_field( wp_unslash( $_POST['imap_host'] ?? '' ) ),
+			'imap_port'       => max( 1, min( 65535, (int) ( $_POST['imap_port'] ?? 993 ) ) ),
+			'imap_security'   => in_array( $sec, array( 'ssl', 'starttls', 'none' ), true ) ? $sec : 'ssl',
+			'imap_user'       => sanitize_text_field( wp_unslash( $_POST['imap_user'] ?? '' ) ),
+			'imap_verify'     => empty( $_POST['imap_verify'] ) ? 0 : 1,
+		) );
+		$pass = isset( $_POST['imap_pass'] ) ? (string) wp_unslash( $_POST['imap_pass'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- a password, used as typed.
+		// phpcs:enable
+		if ( '' !== $pass ) {
+			WHQ_Inbound::save_password( $pass );
+		}
+		$s = WHQ_Settings::all();
+		if ( $address && $s['inbound_address'] !== $was['inbound_address'] ) {
+			delete_option( WHQ_Inbound::STATE ); // New mailbox: start fresh from now.
+		}
+		if ( ! $s['imap_host'] || ! $s['imap_user'] || '' === WHQ_Inbound::password() ) {
+			WHQ_Portal::flash( 'info', __( 'Saved. Add the mail server, username and password to finish setting up email replies.', 'webman-hq' ) );
+		} else {
+			$test = WHQ_Inbound::test();
+			if ( is_wp_error( $test ) ) {
+				WHQ_Portal::flash( 'error', __( 'Saved, but HQ couldn\'t open the mailbox: ', 'webman-hq' ) . $test->get_error_message() );
+			} else {
+				WHQ_Inbound::schedule();
+				if ( $s['inbound_enabled'] ) {
+					WHQ_Inbound::run(); // Sets the starting point so only new emails are added.
+				}
+				WHQ_Portal::flash( 'success', $s['inbound_enabled'] ? __( 'Connected. Email replies are on: new emails to the HQ address will appear in HQ within a couple of minutes.', 'webman-hq' ) : __( 'Connected. Tick "Turn on" and save to start adding email replies.', 'webman-hq' ) );
+			}
+		}
+		self::back( admin_url( 'admin.php?page=whq-settings#whq-email-replies' ) );
+	}
+
+	public static function handle_check_inbound() {
+		self::guard( 'whq_check_inbound' );
+		$msg   = WHQ_Inbound::run();
+		$state = WHQ_Inbound::state();
+		WHQ_Portal::flash( $state['last_error'] ? 'error' : 'success', $state['last_error'] ? $state['last_error'] : $msg );
+		self::back( admin_url( 'admin.php?page=whq-settings#whq-email-replies' ) );
 	}
 
 	public static function handle_test_email() {

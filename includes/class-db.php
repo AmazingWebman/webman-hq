@@ -186,7 +186,7 @@ class WHQ_DB {
 
 	/* ---------- Messages ---------- */
 
-	public static function add_message( $request_id, $user_id, $author_type, $body, $internal = false ) {
+	public static function add_message( $request_id, $user_id, $author_type, $body, $internal = false, $channel = 'portal' ) {
 		global $wpdb;
 		$wpdb->insert( self::table( 'messages' ), array(
 			'request_id'  => (int) $request_id,
@@ -194,6 +194,7 @@ class WHQ_DB {
 			'author_type' => sanitize_key( $author_type ),
 			'body'        => sanitize_textarea_field( $body ),
 			'is_internal' => $internal ? 1 : 0,
+			'channel'     => sanitize_key( $channel ),
 			'created_at'  => self::now(),
 		) );
 		return (int) $wpdb->insert_id;

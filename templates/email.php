@@ -6,6 +6,7 @@
  * @var string $body_html
  * @var string $button_text
  * @var string $button_url
+ * @var string $reply_note
  * @var array  $s Settings.
  */
 defined( 'ABSPATH' ) || exit;
@@ -16,6 +17,9 @@ defined( 'ABSPATH' ) || exit;
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F7F9;padding:24px 12px">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;border:1px solid #E5E7EB">
+<?php if ( ! empty( $reply_note ) ) : ?>
+<tr><td style="padding:14px 28px 0;font-size:12px;color:#9CA3AF">## <?php esc_html_e( 'Reply above this line', 'webman-hq' ); ?> ##</td></tr>
+<?php endif; ?>
 <tr><td style="padding:24px 28px 8px;font-family:Menlo,Consolas,monospace;font-size:15px;font-weight:700">
 <?php if ( $s['logo_url'] ) : ?>
 <img src="<?php echo esc_url( $s['logo_url'] ); ?>" alt="<?php echo esc_attr( $s['portal_name'] ); ?>" style="max-height:36px">
@@ -30,6 +34,9 @@ defined( 'ABSPATH' ) || exit;
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#111827;border-radius:12px">
 <a href="<?php echo esc_url( $button_url ); ?>" style="display:inline-block;padding:14px 28px;color:#FFFFFF;font-size:16px;font-weight:600;text-decoration:none"><?php echo esc_html( $button_text ); ?></a>
 </td></tr></table>
+<?php endif; ?>
+<?php if ( ! empty( $reply_note ) ) : ?>
+<p style="margin:0 0 16px;font-size:14px;color:#6B7280"><?php echo esc_html( $reply_note ); ?></p>
 <?php endif; ?>
 </td></tr>
 <tr><td style="padding:16px 28px 24px;border-top:1px solid #F3F4F6;font-size:13px;color:#6B7280">

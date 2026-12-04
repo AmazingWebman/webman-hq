@@ -17,10 +17,8 @@ class WHQ_Mailer {
 	 * @param string          $button_text
 	 * @param string          $button_url
 	 */
-	public static function send( $to, $subject, $heading, $body_html, $button_text = '', $button_url = '' ) {
-		$s    = WHQ_Settings::all();
-		$html = self::render( $heading, $body_html, $button_text, $button_url );
-
+	public static function send( $to, $subject, $heading, $body_html, $button_text = '', $button_url = '', $req = null, $audience = 'client', $allow_reply = true ) {
+		$s       = WHQ_Settings::all();
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( $s['from_email'] && is_email( $s['from_email'] ) ) {
 			$headers[] = sprintf( 'From: %s <%s>', wp_specialchars_decode( $s['from_name'], ENT_QUOTES ), $s['from_email'] );
@@ -28,10 +26,19 @@ class WHQ_Mailer {
 		if ( $s['support_email'] && is_email( $s['support_email'] ) ) {
 			$headers[] = 'Reply-To: ' . $s['support_email'];
 		}
+		$reply_note = '';
+		if ( $allow_reply && WHQ_Inbound::decorate( $subject, $headers, $req ) ) {
+			if ( 'admin' === $audience ) {
+				$reply_note = $req ? __( 'Reply to this email to answer the client. They\'ll see your reply in HQ.', 'webman-hq' ) : '';
+			} else {
+				$reply_note = $req ? __( 'You can reply to this email to add a message.', 'webman-hq' ) : __( 'You can reply to this email to ask us for something.', 'webman-hq' );
+			}
+		}
+		$html = self::render( $heading, $body_html, $button_text, $button_url, $reply_note );
 		return wp_mail( $to, $subject, $html, $headers );
 	}
 
-	public static function render( $heading, $body_html, $button_text, $button_url ) {
+	public static function render( $heading, $body_html, $button_text, $button_url, $reply_note = '' ) {
 		ob_start();
 		$s = WHQ_Settings::all();
 		include WHQ_DIR . 'templates/email.php';
@@ -95,7 +102,7 @@ class WHQ_Mailer {
 			self::first_name( $user )
 		) );
 		$body   .= self::p( __( 'The link works once and expires in 15 minutes. If you didn\'t ask for it, you can ignore this email.', 'webman-hq' ) );
-		return self::send( $user->user_email, $subject, __( 'Log in to your account', 'webman-hq' ), $body, __( 'Log me in', 'webman-hq' ), $url );
+		return self::send( $user->user_email, $subject, __( 'Log in to your account', 'webman-hq' ), $body, __( 'Log me in', 'webman-hq' ), $url, null, 'client', false );
 	}
 
 	public static function request_received( $req, $user_id ) {
@@ -116,7 +123,7 @@ class WHQ_Mailer {
 		if ( ! in_array( $user->user_email, $to, true ) ) {
 			$to[] = $user->user_email;
 		}
-		self::send( $to, __( 'We\'ve got your request', 'webman-hq' ), __( 'We\'ve got your request', 'webman-hq' ), $body, __( 'View request', 'webman-hq' ), self::request_url( $req ) );
+		self::send( $to, __( 'We\'ve got your request', 'webman-hq' ), __( 'We\'ve got your request', 'webman-hq' ), $body, __( 'View request', 'webman-hq' ), self::request_url( $req ), $req );
 	}
 
 	/** Reply and/or status change from us. */
@@ -149,7 +156,7 @@ class WHQ_Mailer {
 		if ( $message ) {
 			$body .= self::quote_block( $message );
 		}
-		self::send( $to, $subject, $subject, $body, $button, self::request_url( $req ) );
+		self::send( $to, $subject, $subject, $body, $button, self::request_url( $req ), $req );
 	}
 
 	public static function client_quote( $req ) {
@@ -163,7 +170,7 @@ class WHQ_Mailer {
 			$body .= self::quote_block( $req->quote_text );
 		}
 		$body .= self::p( __( 'Tap the button to approve it or ask a question.', 'webman-hq' ) );
-		self::send( $to, __( 'Your quote is ready', 'webman-hq' ), __( 'Your quote is ready', 'webman-hq' ), $body, __( 'Review quote', 'webman-hq' ), self::request_url( $req ) );
+		self::send( $to, __( 'Your quote is ready', 'webman-hq' ), __( 'Your quote is ready', 'webman-hq' ), $body, __( 'Review quote', 'webman-hq' ), self::request_url( $req ), $req );
 	}
 
 	/* ---------- Emails to us ---------- */
@@ -206,7 +213,7 @@ class WHQ_Mailer {
 		$urg   = whq_urgencies();
 		$body  = self::p( sprintf(
 			/* translators: 1: client, 2: urgency */
-			__( '%1$s sent a new request (%2$s):', 'webman-hq' ),
+			'email' === $req->source ? __( '%1$s sent a new request by email (%2$s):', 'webman-hq' ) : __( '%1$s sent a new request (%2$s):', 'webman-hq' ),
 			self::client_name( $req ),
 			$urg[ $req->urgency ] ?? $req->urgency
 		) );
@@ -214,12 +221,16 @@ class WHQ_Mailer {
 		$body .= self::links_block( $req->id, 0 );
 		$prefix = 'urgent' === $req->urgency ? '[URGENT] ' : '';
 		/* translators: 1: client, 2: title */
-		self::send( self::admin_to(), $prefix . sprintf( __( 'New request from %1$s: %2$s', 'webman-hq' ), self::client_name( $req ), $req->title ), __( 'New request', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+		self::send( self::admin_to(), $prefix . sprintf( __( 'New request from %1$s: %2$s', 'webman-hq' ), self::client_name( $req ), $req->title ), __( 'New request', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ), $req, 'admin' );
 	}
 
-	public static function admin_client_reply( $req, $message, $message_id = 0 ) {
-		/* translators: 1: client, 2: title */
-		$body = self::p( sprintf( __( '%1$s replied on "%2$s":', 'webman-hq' ), self::client_name( $req ), $req->title ) );
+	public static function admin_client_reply( $req, $message, $message_id = 0, $channel = 'portal' ) {
+		$body = self::p( sprintf(
+			/* translators: 1: client, 2: title */
+			'email' === $channel ? __( '%1$s replied by email on "%2$s":', 'webman-hq' ) : __( '%1$s replied on "%2$s":', 'webman-hq' ),
+			self::client_name( $req ),
+			$req->title
+		) );
 		if ( $message ) {
 			$body .= self::quote_block( $message );
 		}
@@ -227,20 +238,20 @@ class WHQ_Mailer {
 			$body .= self::links_block( $req->id, $message_id );
 		}
 		/* translators: %s client */
-		self::send( self::admin_to(), sprintf( __( 'Reply from %s', 'webman-hq' ), self::client_name( $req ) ), __( 'New reply', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+		self::send( self::admin_to(), sprintf( __( 'Reply from %s', 'webman-hq' ), self::client_name( $req ) ), __( 'New reply', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ), $req, 'admin' );
 	}
 
 	public static function admin_quote_approved( $req ) {
 		/* translators: 1: client, 2: amount, 3: title */
 		$body = self::p( sprintf( __( '%1$s approved your %2$s quote for "%3$s". It\'s now In progress.', 'webman-hq' ), self::client_name( $req ), whq_money( $req->quote_amount ), $req->title ) );
 		/* translators: %s client */
-		self::send( self::admin_to(), sprintf( __( 'Quote approved by %s', 'webman-hq' ), self::client_name( $req ) ), __( 'Quote approved', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+		self::send( self::admin_to(), sprintf( __( 'Quote approved by %s', 'webman-hq' ), self::client_name( $req ) ), __( 'Quote approved', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ), $req, 'admin' );
 	}
 
 	public static function admin_client_closed( $req ) {
 		/* translators: 1: client, 2: title */
 		$body = self::p( sprintf( __( '%1$s checked "%2$s" and marked it done.', 'webman-hq' ), self::client_name( $req ), $req->title ) );
 		/* translators: %s title */
-		self::send( self::admin_to(), sprintf( __( 'Signed off: %s', 'webman-hq' ), $req->title ), __( 'Request signed off', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ) );
+		self::send( self::admin_to(), sprintf( __( 'Signed off: %s', 'webman-hq' ), $req->title ), __( 'Request signed off', 'webman-hq' ), $body, __( 'Open in HQ', 'webman-hq' ), self::admin_url_for( $req ), $req, 'admin' );
 	}
 }
