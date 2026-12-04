@@ -111,3 +111,17 @@ function whq_user_client_id( $user_id = 0 ) {
 function whq_can_manage() {
 	return current_user_can( 'whq_manage' );
 }
+
+/** A safe http(s) link, or ''. */
+function whq_clean_url( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url ) {
+		return '';
+	}
+	if ( ! preg_match( '#^https?://#i', $url ) ) {
+		$url = 'https://' . $url;
+	}
+	$url = esc_url_raw( $url, array( 'http', 'https' ) );
+	$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+	return ( $url && false !== strpos( $host, '.' ) && strlen( $url ) <= 500 ) ? $url : '';
+}

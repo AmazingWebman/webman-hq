@@ -35,6 +35,9 @@ defined( 'ABSPATH' ) || exit;
 <a href="<?php echo esc_url( $button_url ); ?>" style="display:inline-block;padding:14px 28px;color:#FFFFFF;font-size:16px;font-weight:600;text-decoration:none"><?php echo esc_html( $button_text ); ?></a>
 </td></tr></table>
 <?php endif; ?>
+<?php if ( ! empty( $html_after ) ) : ?>
+<?php echo wp_kses_post( $html_after ); ?>
+<?php endif; ?>
 <?php if ( ! empty( $reply_note ) ) : ?>
 <p style="margin:0 0 16px;font-size:14px;color:#6B7280"><?php echo esc_html( $reply_note ); ?></p>
 <?php endif; ?>

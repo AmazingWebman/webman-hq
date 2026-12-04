@@ -268,6 +268,23 @@ class WHQ_Admin {
 								<label><input type="checkbox" name="internal" value="1"> <?php esc_html_e( 'Private note (client won\'t see it)', 'webman-hq' ); ?></label>
 							</p>
 							<?php
+							$whq_site  = $req->site_id ? WHQ_DB::get_site( $req->site_id ) : null;
+							$whq_check = $req->check_url ? $req->check_url : ( $whq_site ? $whq_site->url : '' );
+							?>
+							<p class="whq-checkurl" data-whq-checkurl hidden>
+								<label><strong><?php esc_html_e( 'Link to check', 'webman-hq' ); ?></strong><br>
+								<input type="text" inputmode="url" autocomplete="off" name="check_url" class="large-text" value="<?php echo esc_attr( $whq_check ); ?>" placeholder="https://staging.example.com/new-page"></label>
+								<span class="description"><?php esc_html_e( 'The page with the finished work: the live page or a staging link. The client\'s "Take a look" button opens this. If the staging site needs a password, put it in your message.', 'webman-hq' ); ?></span>
+							</p>
+							<script>
+							( function () {
+								var sel = document.querySelector( 'select[name="status"]' ), box = document.querySelector( '[data-whq-checkurl]' );
+								if ( ! sel || ! box ) { return; }
+								var sync = function () { box.hidden = 'ready' !== sel.value; };
+								sel.addEventListener( 'change', sync ); sync();
+							} )();
+							</script>
+							<?php
 							$whq_to = array_map( function ( $u ) {
 								return $u->display_name . ' <' . $u->user_email . '>';
 							}, WHQ_DB::get_client_users( $req->client_id ) );
@@ -621,8 +638,12 @@ class WHQ_Admin {
 			sanitize_textarea_field( self::p( 'message' ) ),
 			! empty( $_POST['internal'] ), // phpcs:ignore WordPress.Security.NonceVerification
 			sanitize_key( self::p( 'status' ) ),
-			sanitize_textarea_field( self::p( 'links' ) )
+			sanitize_textarea_field( self::p( 'links' ) ),
+			array( 'check_url' => self::p( 'check_url' ) )
 		);
+		if ( 'ready' === self::p( 'status' ) && '' !== trim( self::p( 'check_url' ) ) && ! whq_clean_url( self::p( 'check_url' ) ) ) {
+			WHQ_Portal::flash( 'error', __( 'That link to check doesn\'t look like a web address, so it wasn\'t included.', 'webman-hq' ) );
+		}
 		WHQ_Portal::flash( 'success', __( 'Saved.', 'webman-hq' ) );
 		foreach ( $result['file_errors'] as $err ) {
 			WHQ_Portal::flash( 'error', $err );

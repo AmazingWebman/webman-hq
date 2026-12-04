@@ -153,6 +153,9 @@ class WHQ_Requests {
 		if ( $msg_id && ! $internal ) {
 			$fields['last_actor'] = 'admin';
 		}
+		if ( 'ready' === $new_status && isset( $extra['check_url'] ) ) {
+			$fields['check_url'] = whq_clean_url( $extra['check_url'] );
+		}
 		if ( $changed ) {
 			$fields['status']    = $new_status;
 			$fields['closed_at'] = 'done' === $new_status ? WHQ_DB::now() : null;

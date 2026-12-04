@@ -17,7 +17,7 @@ class WHQ_Mailer {
 	 * @param string          $button_text
 	 * @param string          $button_url
 	 */
-	public static function send( $to, $subject, $heading, $body_html, $button_text = '', $button_url = '', $req = null, $audience = 'client', $allow_reply = true ) {
+	public static function send( $to, $subject, $heading, $body_html, $button_text = '', $button_url = '', $req = null, $audience = 'client', $allow_reply = true, $html_after = '' ) {
 		$s       = WHQ_Settings::all();
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( $s['from_email'] && is_email( $s['from_email'] ) ) {
@@ -34,11 +34,11 @@ class WHQ_Mailer {
 				$reply_note = $req ? __( 'You can reply to this email to add a message.', 'webman-hq' ) : __( 'You can reply to this email to ask us for something.', 'webman-hq' );
 			}
 		}
-		$html = self::render( $heading, $body_html, $button_text, $button_url, $reply_note );
+		$html = self::render( $heading, $body_html, $button_text, $button_url, $reply_note, $html_after );
 		return wp_mail( $to, $subject, $html, $headers );
 	}
 
-	public static function render( $heading, $body_html, $button_text, $button_url, $reply_note = '' ) {
+	public static function render( $heading, $body_html, $button_text, $button_url, $reply_note = '', $html_after = '' ) {
 		ob_start();
 		$s = WHQ_Settings::all();
 		include WHQ_DIR . 'templates/email.php';
@@ -133,11 +133,21 @@ class WHQ_Mailer {
 		if ( ! $to ) {
 			return;
 		}
+		$button_url = self::request_url( $req );
 		if ( 'ready' === $new_status ) {
 			$subject = __( 'Ready for you to check', 'webman-hq' );
 			/* translators: %s request title */
-			$body    = self::p( sprintf( __( 'We\'ve finished "%s". Please take a look and let us know if it\'s all good.', 'webman-hq' ), $req->title ) );
-			$button  = __( 'Take a look', 'webman-hq' );
+			$body    = self::p( sprintf( __( 'We\'ve finished "%s".', 'webman-hq' ), $req->title ) );
+			if ( $req->check_url ) {
+				$body      .= self::p( __( 'Tap the button to see it. When you\'ve had a look, let us know if it\'s all good or what to change.', 'webman-hq' ) );
+				$button     = __( 'Take a look', 'webman-hq' );
+				$button_url = $req->check_url;
+				$tail       = '<p style="margin:0 0 16px;font-size:14px;color:#6B7280">' . esc_html__( 'Link:', 'webman-hq' ) . ' <a href="' . esc_url( $req->check_url ) . '" style="color:#374151">' . esc_html( $req->check_url ) . '</a><br>'
+					. esc_html__( 'All good, or need changes?', 'webman-hq' ) . ' <a href="' . esc_url( self::request_url( $req ) ) . '" style="color:#111827;font-weight:600">' . esc_html__( 'Let us know in HQ', 'webman-hq' ) . '</a></p>';
+			} else {
+				$body  .= self::p( __( 'Please take a look and let us know if it\'s all good or what to change.', 'webman-hq' ) );
+				$button = __( 'Let us know', 'webman-hq' );
+			}
 		} elseif ( 'done' === $new_status ) {
 			$subject = __( 'Request done', 'webman-hq' );
 			/* translators: %s request title */
@@ -156,7 +166,8 @@ class WHQ_Mailer {
 		if ( $message ) {
 			$body .= self::quote_block( $message );
 		}
-		self::send( $to, $subject, $subject, $body, $button, self::request_url( $req ), $req );
+		$html_after = isset( $tail ) ? $tail : '';
+		self::send( $to, $subject, $subject, $body, $button, $button_url, $req, 'client', true, $html_after );
 	}
 
 	public static function client_quote( $req ) {

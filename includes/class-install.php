@@ -78,6 +78,7 @@ class WHQ_Install {
 			quote_text text NULL,
 			quote_status varchar(20) NOT NULL DEFAULT 'none',
 			source varchar(20) NOT NULL DEFAULT 'portal',
+			check_url varchar(500) NOT NULL DEFAULT '',
 			last_actor varchar(10) NOT NULL DEFAULT 'client',
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			updated_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',

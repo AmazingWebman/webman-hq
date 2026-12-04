@@ -309,3 +309,7 @@ textarea.whq-input { resize: vertical; }
 .whq-help[open] > summary::after, .whq-help__item[open] > summary::after, .whq-linkbox[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
 .whq-linkbox > summary { gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .whq-help > summary::after, .whq-help__item > summary::after, .whq-linkbox > summary::after { transition: none; } }
+
+/* Ready to check: link to the finished work. */
+.whq-checklink { gap: 8px; }
+.whq-checklink__url { margin-top: -4px; overflow-wrap: anywhere; }

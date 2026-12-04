@@ -71,7 +71,17 @@ $whq_files_html = function ( $list ) {
 	<?php elseif ( 'ready' === $req->status ) : ?>
 		<section class="whq-card whq-card--strong whq-stack" aria-labelledby="whq-check">
 			<h2 id="whq-check" class="whq-h2"><?php esc_html_e( 'Ready for you to check', 'webman-hq' ); ?></h2>
-			<p class="whq-body"><?php esc_html_e( 'Have a look. If it\'s all good, tap "Looks good" and we\'ll close it. If not, tell us what to change.', 'webman-hq' ); ?></p>
+			<?php if ( $req->check_url ) : ?>
+				<p class="whq-body"><?php esc_html_e( 'Have a look at the finished work. If it\'s all good, tap "Looks good" and we\'ll close it. If not, tell us what to change.', 'webman-hq' ); ?></p>
+				<a class="whq-btn whq-btn--outline whq-btn--lg whq-checklink" href="<?php echo esc_url( $req->check_url ); ?>" target="_blank" rel="noopener">
+					<?php esc_html_e( 'Take a look', 'webman-hq' ); ?>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+					<span class="whq-sr"><?php esc_html_e( '(opens in a new tab)', 'webman-hq' ); ?></span>
+				</a>
+				<p class="whq-meta whq-checklink__url"><?php echo esc_html( preg_replace( '#^https?://#', '', $req->check_url ) ); ?></p>
+			<?php else : ?>
+				<p class="whq-body"><?php esc_html_e( 'Have a look. If it\'s all good, tap "Looks good" and we\'ll close it. If not, tell us what to change.', 'webman-hq' ); ?></p>
+			<?php endif; ?>
 			<div class="whq-row whq-row--fill">
 				<form method="post" action="<?php echo esc_url( $self ); ?>" data-whq-once>
 					<?php wp_nonce_field( $whq_nonce, '_whqnonce' ); ?>
