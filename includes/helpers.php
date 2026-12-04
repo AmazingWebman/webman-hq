@@ -125,3 +125,31 @@ function whq_clean_url( $url ) {
 	$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 	return ( $url && false !== strpos( $host, '.' ) && strlen( $url ) <= 500 ) ? $url : '';
 }
+
+/** Ways you can log a request for a client yourself (source => label). */
+function whq_admin_sources() {
+	return array(
+		'phone'          => __( 'Phone call', 'webman-hq' ),
+		'meeting'        => __( 'Meeting', 'webman-hq' ),
+		'admin_whatsapp' => __( 'WhatsApp', 'webman-hq' ),
+		'admin_email'    => __( 'Email', 'webman-hq' ),
+		'admin'          => __( 'Other', 'webman-hq' ),
+	);
+}
+
+/** True when you added the request (not the client). */
+function whq_is_admin_source( $source ) {
+	return array_key_exists( (string) $source, whq_admin_sources() );
+}
+
+/** Short "how it came in" text, e.g. "phone call", or '' for the portal. */
+function whq_source_note( $source ) {
+	$notes = array(
+		'email'          => __( 'by email', 'webman-hq' ),
+		'phone'          => __( 'from a phone call', 'webman-hq' ),
+		'meeting'        => __( 'from a meeting', 'webman-hq' ),
+		'admin_whatsapp' => __( 'from WhatsApp', 'webman-hq' ),
+		'admin_email'    => __( 'from an email', 'webman-hq' ),
+	);
+	return $notes[ (string) $source ] ?? '';
+}

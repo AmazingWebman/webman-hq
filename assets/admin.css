@@ -55,3 +55,10 @@ details.whq-box summary { cursor: pointer; padding: 4px 0; }
 .whq-check--changes .whq-check__mark { color: #B45309; }
 .whq-check--pending .whq-check__mark { color: #8C8F94; }
 .whq-check__note { grid-column: 2; background: #FFFBEB; border-left: 3px solid #F59E0B; padding: 4px 8px; white-space: pre-wrap; }
+
+.whq-stat--add { border-style: dashed; border-color: #2271B1; color: #2271B1; }
+.whq-stat--add .whq-stat__num { color: #2271B1; }
+.whq-stat--add:hover { background: #F0F6FC; }
+.whq-stat__hint { font-size: 12px; color: #646970; }
+.whq-stat--done .whq-stat__num { color: #15803D; }
+.whq-radios { display: flex; flex-wrap: wrap; gap: 8px 18px; }

@@ -118,14 +118,14 @@ $whq_files_html = function ( $list ) {
 	</div>
 	<div class="whq-reqgrid__main whq-stack">
 	<ol class="whq-thread" aria-label="<?php esc_attr_e( 'Messages', 'webman-hq' ); ?>">
-		<li class="whq-msg <?php echo 'admin' === $req->source ? 'whq-msg--theirs' : 'whq-msg--mine'; ?>">
+		<li class="whq-msg <?php echo whq_is_admin_source( $req->source ) ? 'whq-msg--theirs' : 'whq-msg--mine'; ?>">
 			<div class="whq-bubble">
 				<?php echo whq_format_text( $req->description ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<?php $whq_files_html( $files[0] ?? array() ); ?>
 			</div>
 			<span class="whq-meta"><?php
 				$whq_author = get_userdata( $req->user_id );
-				echo esc_html( ( 'admin' === $req->source ? $whq_us_name : ( (int) $req->user_id === $whq_me ? __( 'You', 'webman-hq' ) : ( $whq_author ? $whq_author->display_name : $whq_us_name ) ) ) . ' · ' . whq_when( $req->created_at ) . ( 'email' === $req->source ? ' · ' . __( 'by email', 'webman-hq' ) : '' ) );
+				echo esc_html( ( whq_is_admin_source( $req->source ) ? $whq_us_name : ( (int) $req->user_id === $whq_me ? __( 'You', 'webman-hq' ) : ( $whq_author ? $whq_author->display_name : $whq_us_name ) ) ) . ' · ' . whq_when( $req->created_at ) . ( whq_source_note( $req->source ) ? ' · ' . whq_source_note( $req->source ) : '' ) );
 			?></span>
 		</li>
 		<?php foreach ( $messages as $msg ) : ?>

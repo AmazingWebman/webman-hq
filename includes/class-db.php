@@ -126,7 +126,7 @@ class WHQ_DB {
 			'type'        => sanitize_key( $data['type'] ?? 'other' ),
 			'description' => sanitize_textarea_field( $data['description'] ?? '' ),
 			'urgency'     => sanitize_key( $data['urgency'] ?? 'no_rush' ),
-			'status'      => 'received',
+			'status'      => sanitize_key( $data['status'] ?? 'received' ),
 			'source'      => sanitize_key( $data['source'] ?? 'portal' ),
 			'last_actor'  => sanitize_key( $data['last_actor'] ?? 'client' ),
 			'created_at'  => $now,

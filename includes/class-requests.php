@@ -206,25 +206,45 @@ class WHQ_Requests {
 	}
 
 	/** Admin creates a request on a client's behalf (e.g. from a phone call). */
-	public static function admin_create( $client_id, $site_id, $title, $description, $urgency ) {
-		$id = WHQ_DB::insert_request( array(
+	/**
+	 * A request you add for a client (from a call, meeting, WhatsApp or email).
+	 *
+	 * @return array{id:int,notified:bool,file_errors:string[]}
+	 */
+	public static function admin_create( $client_id, $site_id, $title, $description, $urgency, array $opts = array() ) {
+		$source = $opts['source'] ?? 'admin';
+		$source = whq_is_admin_source( $source ) ? $source : 'admin';
+		$type   = $opts['type'] ?? 'other';
+		$type   = array_key_exists( $type, whq_request_types() ) ? $type : 'other';
+		$status = in_array( $opts['status'] ?? '', array( 'received', 'in_progress' ), true ) ? $opts['status'] : 'received';
+		$id     = WHQ_DB::insert_request( array(
 			'client_id'   => $client_id,
 			'site_id'     => $site_id,
 			'user_id'     => get_current_user_id(),
 			'title'       => $title ? $title : whq_title_from_text( $description ),
-			'type'        => 'other',
+			'type'        => $type,
 			'description' => $description,
 			'urgency'     => $urgency,
-			'source'      => 'admin',
+			'status'      => $status,
+			'source'      => $source,
 			'last_actor'  => 'admin',
 		) );
-		if ( $id ) {
-			$req = WHQ_DB::get_request( $id );
-			/* translators: %s request title */
-			WHQ_DB::log( $client_id, $id, 'created', sprintf( __( 'New request added: %s', 'webman-hq' ), $req->title ) );
+		$out = array( 'id' => (int) $id, 'notified' => false, 'file_errors' => array() );
+		if ( ! $id ) {
+			return $out;
 		}
-		return $id;
+		$files              = WHQ_Files::handle_uploads( 'whq_files', $client_id, $id );
+		$out['file_errors'] = $files['errors'];
+		WHQ_Files::add_links( $opts['links'] ?? '', $client_id, $id );
+		$req = WHQ_DB::get_request( $id );
+		/* translators: %s request title */
+		WHQ_DB::log( $client_id, $id, 'created', sprintf( __( 'New request added: %s', 'webman-hq' ), $req->title ) );
+		if ( ! empty( $opts['notify'] ) ) {
+			$out['notified'] = (bool) WHQ_Mailer::request_added_for_client( $req );
+		}
+		return $out;
 	}
+
 
 	/** Requests that need the client to act. */
 	public static function needs_attention( $client_id ) {

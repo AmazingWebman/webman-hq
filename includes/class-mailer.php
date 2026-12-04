@@ -105,6 +105,27 @@ class WHQ_Mailer {
 		return self::send( $user->user_email, $subject, __( 'Log in to your account', 'webman-hq' ), $body, __( 'Log me in', 'webman-hq' ), $url, null, 'client', false );
 	}
 
+	/** You added a request for the client (after a call or meeting). */
+	public static function request_added_for_client( $req ) {
+		$to = self::client_recipients( $req->client_id, true );
+		if ( ! $to ) {
+			return false;
+		}
+		$s     = WHQ_Settings::all();
+		$how   = array(
+			'phone'          => __( 'Thanks for the call. We\'ve added this to HQ for you:', 'webman-hq' ),
+			'meeting'        => __( 'Thanks for meeting with us. We\'ve added this to HQ for you:', 'webman-hq' ),
+			'admin_whatsapp' => __( 'Thanks for your WhatsApp message. We\'ve added this to HQ for you:', 'webman-hq' ),
+			'admin_email'    => __( 'Thanks for your email. We\'ve added this to HQ for you:', 'webman-hq' ),
+		);
+		$body  = self::p( $how[ $req->source ] ?? __( 'We\'ve added this request to HQ for you:', 'webman-hq' ) );
+		$body .= self::quote_block( $req->description );
+		$body .= self::p( __( 'If anything\'s missing, add it to the request, along with any files.', 'webman-hq' ) );
+		/* translators: %s request title */
+		$subject = sprintf( __( 'Added to HQ: %s', 'webman-hq' ), $req->title );
+		return self::send( $to, $subject, __( 'We\'ve added your request', 'webman-hq' ), $body, __( 'View request', 'webman-hq' ), self::request_url( $req ), $req );
+	}
+
 	public static function request_received( $req, $user_id ) {
 		$user = get_userdata( $user_id );
 		if ( ! $user ) {
