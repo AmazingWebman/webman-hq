@@ -296,3 +296,15 @@ textarea.whq-input { resize: vertical; }
 	.whq--app .whq-main form.whq-stack-lg { max-width: 720px; }
 	.whq-choices--grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Dropdown arrows: a chevron on the right of every dropdown, pointing down when closed and up when open. */
+.whq-help > summary, .whq-help__item > summary, .whq-linkbox > summary { list-style: none; justify-content: flex-start; }
+.whq-help > summary::-webkit-details-marker, .whq-help__item > summary::-webkit-details-marker, .whq-linkbox > summary::-webkit-details-marker { display: none; }
+.whq-help > summary::after, .whq-help__item > summary::after, .whq-linkbox > summary::after {
+	content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; margin-right: 4px;
+	border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+	transform: translateY(-2px) rotate(45deg); transition: transform .2s ease; opacity: .7;
+}
+.whq-help[open] > summary::after, .whq-help__item[open] > summary::after, .whq-linkbox[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.whq-linkbox > summary { gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .whq-help > summary::after, .whq-help__item > summary::after, .whq-linkbox > summary::after { transition: none; } }
