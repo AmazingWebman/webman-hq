@@ -34,6 +34,9 @@ class WHQ_Files {
 			'webm'         => 'video/webm',
 			'mp3'          => 'audio/mpeg',
 			'm4a'          => 'audio/mp4',
+			'weba'         => 'audio/webm',
+			'ogg|oga|opus' => 'audio/ogg',
+			'wav'          => 'audio/wav',
 		);
 	}
 
@@ -291,6 +294,15 @@ class WHQ_Files {
 	public static function is_wetransfer( $file ) {
 		$host = strtolower( (string) wp_parse_url( (string) $file->link_url, PHP_URL_HOST ) );
 		return self::is_link( $file ) && ( 'we.tl' === $host || 'wetransfer.com' === $host || '.wetransfer.com' === substr( $host, -15 ) );
+	}
+
+	/** Recorded in HQ with "Record a voice note". */
+	public static function is_voice_note( $file ) {
+		return (bool) preg_match( '/^voice-note/i', (string) $file->original_name );
+	}
+
+	public static function is_audio( $file ) {
+		return 0 === strpos( $file->mime, 'audio/' ) || ( self::is_voice_note( $file ) && 0 === strpos( $file->mime, 'video/' ) );
 	}
 
 	public static function is_video( $file ) {

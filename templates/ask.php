@@ -49,7 +49,8 @@ $whq_max = WHQ_Files::max_mb();
 
 		<div class="whq-field">
 			<label class="whq-label" for="whq-desc"><?php esc_html_e( 'Tell us more', 'webman-hq' ); ?></label>
-			<textarea class="whq-input" id="whq-desc" name="description" rows="5" required placeholder="<?php esc_attr_e( 'e.g. change the phone number on the contact page', 'webman-hq' ); ?>"><?php echo esc_textarea( $old['description'] ); ?></textarea>
+			<textarea class="whq-input" id="whq-desc" name="description" rows="5" required data-whq-voice-optional placeholder="<?php esc_attr_e( 'e.g. change the phone number on the contact page', 'webman-hq' ); ?>"><?php echo esc_textarea( $old['description'] ); ?></textarea>
+			<?php $whq_voice_label = __( 'Or record a voice note instead', 'webman-hq' ); include WHQ_DIR . 'templates/partials/voice.php'; ?>
 		</div>
 
 		<div class="whq-field">

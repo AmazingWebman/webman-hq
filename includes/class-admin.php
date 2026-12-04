@@ -37,6 +37,10 @@ class WHQ_Admin {
 			return;
 		}
 		wp_enqueue_style( 'whq-admin', WHQ_URL . 'assets/admin.css', array(), WHQ_VERSION );
+		// Voice notes recorded in Chrome don't store their length; let the players work it out.
+		wp_register_script( 'whq-admin', false, array(), WHQ_VERSION, true );
+		wp_enqueue_script( 'whq-admin' );
+		wp_add_inline_script( 'whq-admin', "document.querySelectorAll('.whq-admin audio').forEach(function(a){a.addEventListener('loadedmetadata',function(){if(a.duration===Infinity||isNaN(a.duration)){var b=function(){a.removeEventListener('timeupdate',b);a.currentTime=0;};a.addEventListener('timeupdate',b);a.currentTime=1e101;}});});" );
 		if ( false !== strpos( $hook, 'whq-settings' ) ) {
 			wp_enqueue_media();
 		}
@@ -208,6 +212,8 @@ class WHQ_Admin {
 					if ( WHQ_Files::is_wetransfer( $f ) ) {
 						echo '<span class="whq-pill">' . esc_html__( 'Expires soon: download it', 'webman-hq' ) . '</span>';
 					}
+				} elseif ( WHQ_Files::is_audio( $f ) ) {
+					echo '<span class="whq-file whq-file--audio"><strong>' . esc_html( WHQ_Files::is_voice_note( $f ) ? __( 'Voice note', 'webman-hq' ) : $f->original_name ) . '</strong><audio controls preload="metadata" src="' . esc_url( $url ) . '"></audio><a href="' . esc_url( $url ) . '">' . esc_html__( 'Download', 'webman-hq' ) . '</a></span>';
 				} elseif ( WHQ_Files::is_video( $f ) ) {
 					echo '<span class="whq-file whq-file--video"><video controls preload="metadata" src="' . esc_url( $url ) . '"></video><a href="' . esc_url( $url ) . '">' . esc_html( $f->original_name ) . '</a> <span>(' . esc_html( WHQ_Files::human_size( $f->size ) ) . ')</span></span>';
 				} elseif ( WHQ_Files::is_image( $f ) ) {

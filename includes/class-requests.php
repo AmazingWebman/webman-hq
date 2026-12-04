@@ -13,6 +13,16 @@ class WHQ_Requests {
 	 *
 	 * @return int|WP_Error Request ID.
 	 */
+	/** Was a voice note recorded in HQ sent with this form? */
+	private static function has_voice_note() {
+		foreach ( (array) ( $_FILES['whq_files']['name'] ?? array() ) as $name ) { // phpcs:ignore WordPress.Security
+			if ( preg_match( '/^voice-note/i', (string) $name ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static function client_create( $user_id, array $input, array $extra = array() ) {
 		$channel = $extra['channel'] ?? 'portal';
 		$client_id = whq_user_client_id( $user_id );
@@ -20,6 +30,10 @@ class WHQ_Requests {
 			return new WP_Error( 'no_client', __( 'Your account is not linked to a client yet.', 'webman-hq' ) );
 		}
 		$description = trim( (string) ( $input['description'] ?? '' ) );
+		if ( '' === $description && self::has_voice_note() ) {
+			$description = __( 'Voice note (have a listen below).', 'webman-hq' );
+			$input['title'] = $input['title'] ?? __( 'Voice note request', 'webman-hq' );
+		}
 		if ( '' === $description ) {
 			return new WP_Error( 'empty', __( 'Please tell us what you need.', 'webman-hq' ) );
 		}

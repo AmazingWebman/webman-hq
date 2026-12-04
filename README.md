@@ -94,3 +94,7 @@ How emails are matched: HQ's emails carry a reference like [HQ-42] in the subjec
 ## Pages to check (0.5.0)
 
 When you set a request to "Ready to check", paste one link or a whole list in "Pages to check" (headings like "Blogs" on their own line group the pages; "Title - URL" sets a title, otherwise it's made from the link). The client gets the list by email and signs off each page in HQ: "Looks good" or "Needs changes" with a note. When they tap Send (nothing is sent before that): all good closes the request; any changes come to you in one message and the request goes back to In progress. Clients can also "Send my notes so far" or mark the rest as good. Send Ready again after fixing: approved pages stay approved.
+
+## Voice notes (0.7.0)
+
+Clients can record a voice note instead of typing, on "Ask for something" and in the reply box (up to 5 minutes; listen back, record again or delete before sending). It's sent as an audio file and plays in the client's portal and in your request view. Works in current Chrome, Safari (iPhone/Mac), Edge and Firefox on https; where a browser can't record, the button simply doesn't show.
