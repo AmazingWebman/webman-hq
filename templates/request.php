@@ -149,7 +149,9 @@ $whq_files_html = function ( $list ) {
 		<details class="whq-linkbox">
 			<summary><?php esc_html_e( 'Big files? Share a Google Drive or WeTransfer link', 'webman-hq' ); ?></summary>
 			<label class="whq-sr" for="whq-reply-links"><?php esc_html_e( 'Link to your files', 'webman-hq' ); ?></label>
-			<input class="whq-input" id="whq-reply-links" name="links" type="text" inputmode="url" autocomplete="off" placeholder="<?php esc_attr_e( 'Paste a link', 'webman-hq' ); ?>">
+			<input class="whq-input" id="whq-reply-links" name="links" type="text" inputmode="url" autocomplete="off" placeholder="<?php esc_attr_e( 'Paste a Google Drive, Dropbox or WeTransfer link', 'webman-hq' ); ?>">
+			<p class="whq-hint whq-hint--strong"><?php esc_html_e( 'Google Drive: set sharing to "Anyone with the link" first, or we won\'t be able to open it.', 'webman-hq' ); ?></p>
+			<?php include WHQ_DIR . 'templates/partials/link-help.php'; ?>
 		</details>
 	</form>
 	</div>

@@ -2,7 +2,7 @@
 
 Client portal for The Amazing Webman, built as a WordPress plugin.
 
-**Phase 1 (version 0.3.0):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
+**Phase 1 (version 0.3.1):** clients log in with an emailed link (no password needed), ask for work, attach files, follow each request's status, reply to messages, approve quotes and sign off finished work. On your side there's an Inbox, a request view (with replies, private notes, status changes and quotes), Clients and Settings in the WordPress dashboard.
 
 On laptops and desktops the portal switches to a black sidebar layout that matches theamazingwebman.com.
 

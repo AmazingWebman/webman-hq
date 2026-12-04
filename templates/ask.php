@@ -68,7 +68,8 @@ $whq_max = WHQ_Files::max_mb();
 		<div class="whq-field">
 			<label class="whq-label" for="whq-links"><?php esc_html_e( 'Big files? Share a link', 'webman-hq' ); ?> <span class="whq-optional"><?php esc_html_e( '(optional)', 'webman-hq' ); ?></span></label>
 			<input class="whq-input" id="whq-links" name="links" type="text" inputmode="url" autocomplete="off" value="<?php echo esc_attr( $old['links'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Paste a Google Drive, Dropbox or WeTransfer link', 'webman-hq' ); ?>">
-			<p class="whq-hint"><?php esc_html_e( 'For a Google Drive folder, set sharing to "Anyone with the link". WeTransfer links expire after a few days, so we\'ll grab the files straight away.', 'webman-hq' ); ?></p>
+			<p class="whq-hint whq-hint--strong"><?php esc_html_e( 'Google Drive: set sharing to "Anyone with the link" first, or we won\'t be able to open it.', 'webman-hq' ); ?></p>
+			<?php include WHQ_DIR . 'templates/partials/link-help.php'; ?>
 		</div>
 
 		<fieldset class="whq-field">
