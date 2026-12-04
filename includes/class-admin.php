@@ -250,7 +250,10 @@ class WHQ_Admin {
 							<input type="hidden" name="request_id" value="<?php echo (int) $req->id; ?>">
 							<p><label class="screen-reader-text" for="whq-msg"><?php esc_html_e( 'Message', 'webman-hq' ); ?></label>
 							<textarea id="whq-msg" name="message" rows="6" class="large-text" placeholder="<?php esc_attr_e( 'Write to the client, or a private note…', 'webman-hq' ); ?>"></textarea></p>
-							<p><input type="file" name="whq_files[]" multiple></p>
+							<p><input type="file" name="whq_files[]" multiple> <span class="description"><?php
+								/* translators: %d MB */
+								printf( esc_html__( 'Up to %d MB each.', 'webman-hq' ), (int) WHQ_Files::max_mb() );
+							?></span></p>
 							<p><label><?php esc_html_e( 'Or share links (Google Drive, Dropbox, WeTransfer)', 'webman-hq' ); ?><br><input type="text" name="links" class="large-text" placeholder="https://"></label></p>
 							<p class="whq-inline">
 								<label><?php esc_html_e( 'Set status', 'webman-hq' ); ?>

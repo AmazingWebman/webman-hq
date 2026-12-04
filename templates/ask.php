@@ -57,7 +57,10 @@ $whq_max = WHQ_Files::max_mb();
 			<label class="whq-dropzone">
 				<input type="file" name="whq_files[]" multiple aria-labelledby="whq-files-label" data-whq-files data-whq-max-bytes="<?php echo (int) WHQ_Files::max_bytes(); ?>">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
-				<span data-whq-files-text><?php esc_html_e( 'Choose files', 'webman-hq' ); ?></span>
+				<span data-whq-files-text><?php
+					/* translators: %d MB */
+					printf( esc_html__( 'Choose files (up to %d MB each)', 'webman-hq' ), (int) $whq_max );
+				?></span>
 			</label>
 			<p class="whq-hint"><?php
 				/* translators: %d MB */

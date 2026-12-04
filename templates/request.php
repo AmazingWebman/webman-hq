@@ -146,6 +146,10 @@ $whq_files_html = function ( $list ) {
 			</label>
 			<button class="whq-btn whq-btn--primary whq-btn--sm" type="submit"><?php esc_html_e( 'Send', 'webman-hq' ); ?></button>
 		</div>
+		<p class="whq-hint whq-attach-limit"><?php
+			/* translators: %d MB */
+			printf( esc_html__( 'Attach pictures, videos or documents up to %d MB each.', 'webman-hq' ), (int) WHQ_Files::max_mb() );
+		?></p>
 		<details class="whq-linkbox">
 			<summary><?php esc_html_e( 'Big files? Share a Google Drive or WeTransfer link', 'webman-hq' ); ?></summary>
 			<label class="whq-sr" for="whq-reply-links"><?php esc_html_e( 'Link to your files', 'webman-hq' ); ?></label>
